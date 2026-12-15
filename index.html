@@ -971,41 +971,27 @@
       return `${formatted} · ${count} flight${count > 1 ? 's' : ''}`;
     }
 
-    function getAirlineBadge(code) {
-      const clean = (code || '').toString().trim().toUpperCase();
-      const map = {
-        AF: { bg: '#EF4444', symbol: '◢', color: '#FFF' },
-        WN: { bg: '#EAB308', symbol: '♥', color: '#1E3A8A' },
-        UA: { bg: '#2563EB', symbol: '🌐', color: '#FFF' },
-        IB: { bg: '#DC2626', symbol: '♛', color: '#FACC15' },
-        I2: { bg: '#DC2626', symbol: '♛', color: '#FACC15' },
-        BA: { bg: '#1D4ED8', symbol: '〰', color: '#F87171' },
-        KL: { bg: '#0EA5E9', symbol: '👑', color: '#FFF' },
-        SK: { bg: '#1E3A8A', symbol: 'SAS', color: '#FFF' },
-        NH: { bg: '#1D4ED8', symbol: 'ANA', color: '#38BDF8' },
-        LH: { bg: '#FACC15', symbol: '🦅', color: '#1E3A8A' },
-        AA: { bg: '#1D4ED8', symbol: 'AA', color: '#FFF' },
-        DL: { bg: '#991B1B', symbol: '▲', color: '#FFF' },
-        PS: { bg: '#0284C7', symbol: '🔱', color: '#FACC15' },
-        HV: { bg: '#16A34A', symbol: 'HV', color: '#FFF' },
-        F9: { bg: '#15803D', symbol: 'F9', color: '#FFF' },
-        EI: { bg: '#0D9488', symbol: '☘', color: '#FFF' },
-        VY: { bg: '#FACC15', symbol: 'VY', color: '#1E293B' },
-        TP: { bg: '#DC2626', symbol: 'TP', color: '#22C55E' },
-        AC: { bg: '#DC2626', symbol: '🍁', color: '#FFF' },
-        NK: { bg: '#FACC15', symbol: 'NK', color: '#000' },
-        AS: { bg: '#0369A1', symbol: 'AS', color: '#5EEAD4' },
-        B6: { bg: '#1E40AF', symbol: 'B6', color: '#38BDF8' }
-      };
-      if (map[clean]) {
-        const cfg = map[clean];
-        return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-extrabold shrink-0" style="background:${cfg.bg};color:${cfg.color}">${cfg.symbol}</span>`;
-      }
+    function getAirlineBadgeFallback(clean) {
       let hash = 0;
       for (let i = 0; i < clean.length; i++) hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
       const hue = hash % 360;
       const label = clean.slice(0, 2) || '✈';
       return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-extrabold shrink-0" style="background:hsl(${hue}, 65%, 45%);color:#FFF">${escapeHtml(label)}</span>`;
+    }
+
+    function getAirlineBadge(code) {
+      const clean = (code || '').toString().trim().toUpperCase();
+      if (!/^[A-Z]{2}$/.test(clean)) {
+        return getAirlineBadgeFallback(clean);
+      }
+      const logoUrl = `https://pics.avs.io/64/64/${clean}.png`;
+      return `
+        <span class="relative inline-flex items-center justify-center w-5 h-5 rounded-md bg-white overflow-hidden shrink-0">
+          <img src="${logoUrl}" alt="${escapeHtml(clean)}" loading="lazy"
+            class="w-full h-full object-contain"
+            onerror="this.parentElement.outerHTML = getAirlineBadgeFallback('${escapeHtml(clean)}');" />
+        </span>
+      `;
     }
 
     function renderFallbackGlobe(container) {
