@@ -1,0 +1,10 @@
+{
+  "name": "Flight by Schwarz",
+  "short_name": "Flight by Schwarz",
+  "description": "Personal 3D globe flight logbook, stats tracker, and multi-format importer.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "portrait"
+}
