@@ -1,8 +1,6 @@
 name: Gmail Flight Sync to Gist
 
 on:
-  schedule:
-    - cron: "41 * * * *"
   workflow_dispatch:
 
 permissions:
