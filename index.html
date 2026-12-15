@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Flight by Schwarz" />
@@ -583,6 +584,10 @@
     let statsChartGranularity = 'year';
     let globeInstance = null;
 
+    function splitLines(str) {
+      return (str || '').split(new RegExp('\r?\n'));
+    }
+
     function isoCountryToFlag(iso2) {
       if (!iso2 || iso2.length !== 2) return '🌐';
       const up = iso2.toUpperCase();
@@ -619,8 +624,7 @@
         const res = await fetch(OURAIRPORTS_CSV_URL, { cache: 'default' });
         if (!res.ok) return;
         const raw = await res.text();
-        const lines = raw.split(/?
-/).filter(Boolean);
+        const lines = splitLines(raw).filter(Boolean);
         if (lines.length < 2) return;
 
         const headers = splitCsvLine(lines[0]).map(h => h.trim());
@@ -2753,8 +2757,7 @@
             });
           }
         } catch {
-          const lines = text.split(/?
-/).filter(l => l.trim());
+          const lines = splitLines(text).filter(l => l.trim());
           if (lines.length >= 2) {
             const delimiter = lines[0].includes('	') ? '	' : ',';
             const headers = parseDelimitedRow(lines[0], delimiter).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
