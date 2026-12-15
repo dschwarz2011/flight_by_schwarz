@@ -1539,7 +1539,7 @@
           <div class="grid grid-cols-2 gap-2 pt-1">
             <a href="${securityUrl}" target="_blank" rel="noopener noreferrer"
               class="rounded-2xl bg-[#1C1C21] hover:bg-[#24242B] p-3 transition block">
-              <div class="text-[11px] text-white/50">Security Wait Times</div>
+              <div class="text-[11px] text-white/50">TSA Security Wait Times</div>
               <div class="text-xs font-bold text-emerald-400 mt-1">Open Fly2Houston →</div>
             </a>
             <a href="${faaStatusUrl}" target="_blank" rel="noopener noreferrer"
@@ -1556,20 +1556,12 @@
         </div>
 
         <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <div class="text-sm font-bold text-white">Terminals & Checkpoint Links</div>
-            <a href="${securityUrl}" target="_blank" rel="noopener noreferrer"
-              class="text-xs font-semibold text-periwinkle hover:underline">Live Checkpoints →</a>
-          </div>
+          <div class="text-sm font-bold text-white">Terminals & Airlines</div>
           <div class="divide-y divide-white/[0.06]">
             ${terminals.map(t => `
-              <div class="py-2.5 flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold text-white">${t.name}</div>
-                  <div class="text-xs text-white/50 truncate">${t.airlines}</div>
-                </div>
-                <a href="${securityUrl}" target="_blank" rel="noopener noreferrer"
-                  class="px-2.5 py-1 rounded-lg bg-[#222228] hover:bg-[#2B2B33] text-xs font-bold text-emerald-400 shrink-0 transition">Wait Times →</a>
+              <div class="py-2.5">
+                <div class="text-sm font-semibold text-white">${t.name}</div>
+                <div class="text-xs text-white/50 mt-0.5">${t.airlines}</div>
               </div>
             `).join('')}
           </div>
