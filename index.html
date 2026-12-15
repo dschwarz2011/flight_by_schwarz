@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Flight by Schwarz" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
   <title>Flight by Schwarz</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -263,11 +265,8 @@
 
           <div class="rounded-[24px] bg-[#141417] p-4 border border-white/[0.06] space-y-3.5">
             <div class="flex items-center gap-3.5">
-              <div class="w-14 h-14 rounded-full bg-gradient-to-tr from-[#3B3E79] via-[#6E75F7] to-[#A5B4FC] flex items-center justify-center shadow-inner shrink-0">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF">
-                  <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/>
-                </svg>
-              </div>
+              <img src="icon-192.png" alt="Flight by Schwarz Captain"
+                class="w-14 h-14 rounded-full object-cover border-2 border-periwinkle/60 shadow-lg shrink-0" />
               <div>
                 <div class="text-[19px] font-bold text-white leading-tight">Dmitriy Schwarz</div>
                 <div class="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-0.5 rounded-full bg-[#1E2438] text-[#60A5FA] text-xs font-semibold">
@@ -335,6 +334,22 @@
           <div class="pt-1 space-y-2">
             <div class="text-[15px] font-bold text-white/90 px-1">General</div>
             <div class="rounded-[20px] bg-[#141417] border border-white/[0.05] divide-y divide-white/[0.06]">
+              <button onclick="openCloudSyncModal()" class="w-full p-4 flex items-center gap-3.5 text-left hover:bg-white/[0.02] transition">
+                <div class="w-9 h-9 rounded-xl bg-periwinkle/15 flex items-center justify-center text-periwinkle">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+                  </svg>
+                </div>
+                <div class="flex-1">
+                  <div class="text-sm font-semibold text-white flex items-center gap-2">
+                    <span>GitHub Gist Cloud Sync</span>
+                    <span id="cloud-sync-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white/60">Not Connected</span>
+                  </div>
+                  <div id="cloud-sync-subtext" class="text-xs text-white/50">Auto-save & sync flights across devices via private Gist</div>
+                </div>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-white/40"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+
               <button onclick="openImportSyncModal()" class="w-full p-4 flex items-center gap-3.5 text-left hover:bg-white/[0.02] transition">
                 <div class="w-9 h-9 rounded-xl bg-white/[0.06] flex items-center justify-center text-white/80">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -524,10 +539,8 @@
         </button>
 
         <button id="dock-profile" onclick="switchTab('profile')" class="dock-item" title="Profile & Flight Stats">
-          <div id="dock-profile-badge" class="w-8 h-8 rounded-full flex items-center justify-center transition">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/>
-            </svg>
+          <div id="dock-profile-badge" class="w-8 h-8 rounded-full flex items-center justify-center overflow-hidden transition ring-1 ring-white/20">
+            <img src="icon-192.png" alt="Profile" class="w-full h-full object-cover" />
           </div>
         </button>
       </div>
@@ -549,66 +562,127 @@
 
   <script>
     const AIRPORTS = {
-      IAH: { name: 'George Bush Intercontinental', city: 'Houston', country: 'United States', code: 'US', flag: '🇺🇸', lat: 29.9902, lon: -95.3368 },
-      HOU: { name: 'William P. Hobby', city: 'Houston', country: 'United States', code: 'US', flag: '🇺🇸', lat: 29.6454, lon: -95.2789 },
-      DEN: { name: 'Denver International', city: 'Denver', country: 'United States', code: 'US', flag: '🇺🇸', lat: 39.8561, lon: -104.6737 },
-      MAD: { name: 'Adolfo Suárez Madrid–Barajas', city: 'Madrid', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 40.4983, lon: -3.5676 },
-      BCN: { name: 'Josep Tarradellas Barcelona–El Prat', city: 'Barcelona', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 41.2974, lon: 2.0833 },
-      PMI: { name: 'Palma de Mallorca', city: 'Palma', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 39.5517, lon: 2.7388 },
-      LPA: { name: 'Gran Canaria', city: 'Las Palmas', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 27.9319, lon: -15.3866 },
+      ABQ: { name: 'Albuquerque International Sunport', city: 'Albuquerque', country: 'United States', code: 'US', flag: '🇺🇸', lat: 35.0402, lon: -106.609 },
       ACE: { name: 'César Manrique-Lanzarote', city: 'Arrecife', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 28.9455, lon: -13.6052 },
-      FUE: { name: 'Fuerteventura Airport', city: 'Puerto del Rosario', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 28.4527, lon: -13.8638 },
+      AEP: { name: 'Jorge Newbery Airfield', city: 'Buenos Aires', country: 'Argentina', code: 'AR', flag: '🇦🇷', lat: -34.5592, lon: -58.4156 },
       ALC: { name: 'Alicante–Elche Miguel Hernández', city: 'Alicante', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 38.2822, lon: -0.5582 },
-      SVQ: { name: 'Seville Airport', city: 'Seville', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 37.4180, lon: -5.8931 },
-      CDG: { name: 'Paris Charles de Gaulle', city: 'Paris', country: 'France', code: 'FR', flag: '🇫🇷', lat: 49.0097, lon: 2.5479 },
-      ORY: { name: 'Paris Orly', city: 'Paris', country: 'France', code: 'FR', flag: '🇫🇷', lat: 48.7262, lon: 2.3652 },
-      NCE: { name: 'Nice Côte d’Azur', city: 'Nice', country: 'France', code: 'FR', flag: '🇫🇷', lat: 43.6584, lon: 7.2159 },
-      LHR: { name: 'London Heathrow', city: 'London', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 51.4700, lon: -0.4543 },
-      LGW: { name: 'London Gatwick', city: 'London', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 51.1537, lon: -0.1821 },
-      MAN: { name: 'Manchester Airport', city: 'Manchester', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 53.3537, lon: -2.2750 },
-      EDI: { name: 'Edinburgh Airport', city: 'Edinburgh', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 55.9500, lon: -3.3725 },
-      CPH: { name: 'Copenhagen Kastrup', city: 'Copenhagen', country: 'Denmark', code: 'DK', flag: '🇩🇰', lat: 55.6180, lon: 12.6508 },
-      ATH: { name: 'Athens Eleftherios Venizelos', city: 'Athens', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 37.9364, lon: 23.9445 },
-      EFL: { name: 'Kefalonia International', city: 'Kefalonia', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 38.1201, lon: 20.5005 },
-      PVK: { name: 'Aktion National Airport', city: 'Preveza / Lefkada', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 38.9255, lon: 20.7653 },
-      BRI: { name: 'Bari Karol Wojtyła', city: 'Bari', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 41.1389, lon: 16.7606 },
-      FCO: { name: 'Rome Fiumicino', city: 'Rome', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 41.8003, lon: 12.2389 },
-      MXP: { name: 'Milan Malpensa', city: 'Milan', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 45.6301, lon: 8.7231 },
-      CUN: { name: 'Cancún International', city: 'Cancun', country: 'Mexico', code: 'MX', flag: '🇲🇽', lat: 21.0365, lon: -86.8771 },
-      MEX: { name: 'Mexico City International', city: 'Mexico City', country: 'Mexico', code: 'MX', flag: '🇲🇽', lat: 19.4363, lon: -99.0721 },
-      SXM: { name: 'Princess Juliana International', city: 'St. Maarten', country: 'Sint Maarten', code: 'SX', flag: '🇸🇽', lat: 18.0410, lon: -63.1089 },
-      JFK: { name: 'John F. Kennedy International', city: 'New York', country: 'United States', code: 'US', flag: '🇺🇸', lat: 40.6413, lon: -73.7781 },
-      EWR: { name: 'Newark Liberty International', city: 'Newark', country: 'United States', code: 'US', flag: '🇺🇸', lat: 40.6895, lon: -74.1745 },
-      LGA: { name: 'LaGuardia Airport', city: 'New York', country: 'United States', code: 'US', flag: '🇺🇸', lat: 40.7769, lon: -73.8740 },
-      LAX: { name: 'Los Angeles International', city: 'Los Angeles', country: 'United States', code: 'US', flag: '🇺🇸', lat: 33.9416, lon: -118.4085 },
-      SFO: { name: 'San Francisco International', city: 'San Francisco', country: 'United States', code: 'US', flag: '🇺🇸', lat: 37.6213, lon: -122.3790 },
-      ORD: { name: 'Chicago O’Hare International', city: 'Chicago', country: 'United States', code: 'US', flag: '🇺🇸', lat: 41.9742, lon: -87.9073 },
-      DFW: { name: 'Dallas/Fort Worth International', city: 'Dallas', country: 'United States', code: 'US', flag: '🇺🇸', lat: 32.8998, lon: -97.0403 },
-      AUS: { name: 'Austin-Bergstrom International', city: 'Austin', country: 'United States', code: 'US', flag: '🇺🇸', lat: 30.1975, lon: -97.6664 },
-      ATL: { name: 'Hartsfield-Jackson Atlanta', city: 'Atlanta', country: 'United States', code: 'US', flag: '🇺🇸', lat: 33.6407, lon: -84.4277 },
-      MIA: { name: 'Miami International', city: 'Miami', country: 'United States', code: 'US', flag: '🇺🇸', lat: 25.7959, lon: -80.2870 },
-      BOS: { name: 'Boston Logan International', city: 'Boston', country: 'United States', code: 'US', flag: '🇺🇸', lat: 42.3656, lon: -71.0096 },
-      SEA: { name: 'Seattle-Tacoma International', city: 'Seattle', country: 'United States', code: 'US', flag: '🇺🇸', lat: 47.4502, lon: -122.3088 },
-      LAS: { name: 'Harry Reid International', city: 'Las Vegas', country: 'United States', code: 'US', flag: '🇺🇸', lat: 36.0840, lon: -115.1537 },
-      BOG: { name: 'El Dorado International', city: 'Bogotá', country: 'Colombia', code: 'CO', flag: '🇨🇴', lat: 4.7016, lon: -74.1469 },
-      LIM: { name: 'Jorge Chávez International', city: 'Lima', country: 'Peru', code: 'PE', flag: '🇵🇪', lat: -12.0219, lon: -77.1143 },
-      GRU: { name: 'São Paulo/Guarulhos', city: 'São Paulo', country: 'Brazil', code: 'BR', flag: '🇧🇷', lat: -23.4356, lon: -46.4731 },
-      EZE: { name: 'Ministro Pistarini Ezeiza', city: 'Buenos Aires', country: 'Argentina', code: 'AR', flag: '🇦🇷', lat: -34.8222, lon: -58.5358 },
-      NRT: { name: 'Tokyo Narita', city: 'Tokyo', country: 'Japan', code: 'JP', flag: '🇯🇵', lat: 35.7720, lon: 140.3929 },
-      HND: { name: 'Tokyo Haneda', city: 'Tokyo', country: 'Japan', code: 'JP', flag: '🇯🇵', lat: 35.5494, lon: 139.7798 },
       AMS: { name: 'Amsterdam Schiphol', city: 'Amsterdam', country: 'Netherlands', code: 'NL', flag: '🇳🇱', lat: 52.3105, lon: 4.7683 },
-      FRA: { name: 'Frankfurt Airport', city: 'Frankfurt', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 50.0379, lon: 8.5622 },
-      MUC: { name: 'Munich Airport', city: 'Munich', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 48.3537, lon: 11.7750 },
-      NUE: { name: 'Albrecht Dürer Nuremberg', city: 'Nuremberg', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 49.4987, lon: 11.0669 },
-      ZRH: { name: 'Zurich Airport', city: 'Zurich', country: 'Switzerland', code: 'CH', flag: '🇨🇭', lat: 47.4582, lon: 8.5555 },
-      IST: { name: 'Istanbul Airport', city: 'Istanbul', country: 'Turkey', code: 'TR', flag: '🇹🇷', lat: 41.2753, lon: 28.7519 },
-      DXB: { name: 'Dubai International', city: 'Dubai', country: 'United Arab Emirates', code: 'AE', flag: '🇦🇪', lat: 25.2532, lon: 55.3657 },
+      ATH: { name: 'Athens Eleftherios Venizelos', city: 'Athens', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 37.9364, lon: 23.9445 },
+      ATL: { name: 'Hartsfield-Jackson Atlanta', city: 'Atlanta', country: 'United States', code: 'US', flag: '🇺🇸', lat: 33.6407, lon: -84.4277 },
+      AUS: { name: 'Austin-Bergstrom International', city: 'Austin', country: 'United States', code: 'US', flag: '🇺🇸', lat: 30.1975, lon: -97.6664 },
+      BCN: { name: 'Josep Tarradellas Barcelona–El Prat', city: 'Barcelona', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 41.2974, lon: 2.0833 },
+      BEG: { name: 'Belgrade Nikola Tesla', city: 'Belgrade', country: 'Serbia', code: 'RS', flag: '🇷🇸', lat: 44.8184, lon: 20.3091 },
+      BIQ: { name: 'Biarritz Pays Basque', city: 'Biarritz', country: 'France', code: 'FR', flag: '🇫🇷', lat: 43.4684, lon: -1.5233 },
+      BNA: { name: 'Nashville International', city: 'Nashville', country: 'United States', code: 'US', flag: '🇺🇸', lat: 36.1263, lon: -86.6774 },
+      BOG: { name: 'El Dorado International', city: 'Bogotá', country: 'Colombia', code: 'CO', flag: '🇨🇴', lat: 4.7016, lon: -74.1469 },
+      BOS: { name: 'Boston Logan International', city: 'Boston', country: 'United States', code: 'US', flag: '🇺🇸', lat: 42.3656, lon: -71.0096 },
+      BRI: { name: 'Bari Karol Wojtyła', city: 'Bari', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 41.1389, lon: 16.7606 },
+      BUD: { name: 'Budapest Ferenc Liszt', city: 'Budapest', country: 'Hungary', code: 'HU', flag: '🇭🇺', lat: 47.4369, lon: 19.2556 },
+      CDG: { name: 'Paris Charles de Gaulle', city: 'Paris', country: 'France', code: 'FR', flag: '🇫🇷', lat: 49.0097, lon: 2.5479 },
+      CLT: { name: 'Charlotte Douglas International', city: 'Charlotte', country: 'United States', code: 'US', flag: '🇺🇸', lat: 35.214, lon: -80.9431 },
+      CPH: { name: 'Copenhagen Kastrup', city: 'Copenhagen', country: 'Denmark', code: 'DK', flag: '🇩🇰', lat: 55.618, lon: 12.6508 },
+      CTG: { name: 'Rafael Núñez International', city: 'Cartagena', country: 'Colombia', code: 'CO', flag: '🇨🇴', lat: 10.4424, lon: -75.513 },
+      CUN: { name: 'Cancún International', city: 'Cancun', country: 'Mexico', code: 'MX', flag: '🇲🇽', lat: 21.0365, lon: -86.8771 },
+      CUZ: { name: 'Alejandro Velasco Astete', city: 'Cusco', country: 'Peru', code: 'PE', flag: '🇵🇪', lat: -13.5357, lon: -71.9388 },
+      DAL: { name: 'Dallas Love Field', city: 'Dallas', country: 'United States', code: 'US', flag: '🇺🇸', lat: 32.8471, lon: -96.8518 },
+      DBV: { name: 'Dubrovnik Ruđer Bošković', city: 'Dubrovnik', country: 'Croatia', code: 'HR', flag: '🇭🇷', lat: 42.5614, lon: 18.2682 },
+      DEN: { name: 'Denver International', city: 'Denver', country: 'United States', code: 'US', flag: '🇺🇸', lat: 39.8561, lon: -104.6737 },
+      DFW: { name: 'Dallas/Fort Worth International', city: 'Dallas', country: 'United States', code: 'US', flag: '🇺🇸', lat: 32.8998, lon: -97.0403 },
       DOH: { name: 'Hamad International', city: 'Doha', country: 'Qatar', code: 'QA', flag: '🇶🇦', lat: 25.2731, lon: 51.6081 },
+      DUB: { name: 'Dublin Airport', city: 'Dublin', country: 'Ireland', code: 'IE', flag: '🇮🇪', lat: 53.4264, lon: -6.2499 },
+      DXB: { name: 'Dubai International', city: 'Dubai', country: 'United Arab Emirates', code: 'AE', flag: '🇦🇪', lat: 25.2532, lon: 55.3657 },
+      EAS: { name: 'San Sebastián Airport', city: 'San Sebastián', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 43.3565, lon: -1.7906 },
+      EDI: { name: 'Edinburgh Airport', city: 'Edinburgh', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 55.95, lon: -3.3725 },
+      EFL: { name: 'Kefalonia International', city: 'Kefalonia', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 38.1201, lon: 20.5005 },
+      EWR: { name: 'Newark Liberty International', city: 'Newark', country: 'United States', code: 'US', flag: '🇺🇸', lat: 40.6895, lon: -74.1745 },
+      EZE: { name: 'Ministro Pistarini Ezeiza', city: 'Buenos Aires', country: 'Argentina', code: 'AR', flag: '🇦🇷', lat: -34.8222, lon: -58.5358 },
+      FCO: { name: 'Rome Fiumicino', city: 'Rome', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 41.8003, lon: 12.2389 },
+      FLL: { name: 'Fort Lauderdale–Hollywood', city: 'Fort Lauderdale', country: 'United States', code: 'US', flag: '🇺🇸', lat: 26.0742, lon: -80.1506 },
+      FLR: { name: 'Florence Peretola', city: 'Florence', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 43.81, lon: 11.2051 },
+      FRA: { name: 'Frankfurt Airport', city: 'Frankfurt', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 50.0379, lon: 8.5622 },
+      FUE: { name: 'Fuerteventura Airport', city: 'Puerto del Rosario', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 28.4527, lon: -13.8638 },
+      GIG: { name: 'Rio de Janeiro/Galeão', city: 'Rio de Janeiro', country: 'Brazil', code: 'BR', flag: '🇧🇷', lat: -22.8099, lon: -43.2505 },
+      GRU: { name: 'São Paulo/Guarulhos', city: 'São Paulo', country: 'Brazil', code: 'BR', flag: '🇧🇷', lat: -23.4356, lon: -46.4731 },
+      GVA: { name: 'Geneva Airport', city: 'Geneva', country: 'Switzerland', code: 'CH', flag: '🇨🇭', lat: 46.2381, lon: 6.1089 },
+      HND: { name: 'Tokyo Haneda', city: 'Tokyo', country: 'Japan', code: 'JP', flag: '🇯🇵', lat: 35.5494, lon: 139.7798 },
+      HOU: { name: 'William P. Hobby', city: 'Houston', country: 'United States', code: 'US', flag: '🇺🇸', lat: 29.6454, lon: -95.2789 },
+      IAD: { name: 'Washington Dulles International', city: 'Washington', country: 'United States', code: 'US', flag: '🇺🇸', lat: 38.9531, lon: -77.4565 },
+      IAH: { name: 'George Bush Intercontinental', city: 'Houston', country: 'United States', code: 'US', flag: '🇺🇸', lat: 29.9902, lon: -95.3368 },
+      IBZ: { name: 'Ibiza Airport', city: 'Ibiza', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 38.8729, lon: 1.3731 },
+      IGR: { name: 'Cataratas del Iguazú', city: 'Puerto Iguazú', country: 'Argentina', code: 'AR', flag: '🇦🇷', lat: -25.7373, lon: -54.4734 },
+      IGU: { name: 'Foz do Iguaçu International', city: 'Foz do Iguaçu', country: 'Brazil', code: 'BR', flag: '🇧🇷', lat: -25.5961, lon: -54.4872 },
+      IST: { name: 'Istanbul Airport', city: 'Istanbul', country: 'Turkey', code: 'TR', flag: '🇹🇷', lat: 41.2753, lon: 28.7519 },
+      JAC: { name: 'Jackson Hole Airport', city: 'Jackson', country: 'United States', code: 'US', flag: '🇺🇸', lat: 43.6073, lon: -110.7377 },
+      JFK: { name: 'John F. Kennedy International', city: 'New York', country: 'United States', code: 'US', flag: '🇺🇸', lat: 40.6413, lon: -73.7781 },
+      JMK: { name: 'Mykonos Airport', city: 'Mykonos', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 37.4351, lon: 25.3481 },
+      JTR: { name: 'Santorini (Thira) International', city: 'Santorini', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 36.3992, lon: 25.4793 },
+      KBP: { name: 'Kyiv Boryspil International', city: 'Kyiv', country: 'Ukraine', code: 'UA', flag: '🇺🇦', lat: 50.345, lon: 30.8947 },
+      LAS: { name: 'Harry Reid International', city: 'Las Vegas', country: 'United States', code: 'US', flag: '🇺🇸', lat: 36.084, lon: -115.1537 },
+      LAX: { name: 'Los Angeles International', city: 'Los Angeles', country: 'United States', code: 'US', flag: '🇺🇸', lat: 33.9416, lon: -118.4085 },
+      LGA: { name: 'LaGuardia Airport', city: 'New York', country: 'United States', code: 'US', flag: '🇺🇸', lat: 40.7769, lon: -73.874 },
+      LGW: { name: 'London Gatwick', city: 'London', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 51.1537, lon: -0.1821 },
+      LHR: { name: 'London Heathrow', city: 'London', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 51.47, lon: -0.4543 },
+      LIM: { name: 'Jorge Chávez International', city: 'Lima', country: 'Peru', code: 'PE', flag: '🇵🇪', lat: -12.0219, lon: -77.1143 },
+      LIN: { name: 'Milan Linate', city: 'Milan', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 45.4451, lon: 9.2767 },
+      LIS: { name: 'Humberto Delgado Lisbon', city: 'Lisbon', country: 'Portugal', code: 'PT', flag: '🇵🇹', lat: 38.7742, lon: -9.1342 },
+      LPA: { name: 'Gran Canaria', city: 'Las Palmas', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 27.9319, lon: -15.3866 },
+      LYS: { name: 'Lyon–Saint-Exupéry', city: 'Lyon', country: 'France', code: 'FR', flag: '🇫🇷', lat: 45.7256, lon: 5.0811 },
+      MAD: { name: 'Adolfo Suárez Madrid–Barajas', city: 'Madrid', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 40.4983, lon: -3.5676 },
+      MAF: { name: 'Midland International Air & Space Port', city: 'Midland', country: 'United States', code: 'US', flag: '🇺🇸', lat: 31.9425, lon: -102.2019 },
+      MAN: { name: 'Manchester Airport', city: 'Manchester', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 53.3537, lon: -2.275 },
+      MCI: { name: 'Kansas City International', city: 'Kansas City', country: 'United States', code: 'US', flag: '🇺🇸', lat: 39.2976, lon: -94.7139 },
+      MCO: { name: 'Orlando International', city: 'Orlando', country: 'United States', code: 'US', flag: '🇺🇸', lat: 28.4312, lon: -81.3081 },
+      MDE: { name: 'José María Córdova International', city: 'Medellín', country: 'Colombia', code: 'CO', flag: '🇨🇴', lat: 6.1645, lon: -75.4231 },
+      MDW: { name: 'Chicago Midway International', city: 'Chicago', country: 'United States', code: 'US', flag: '🇺🇸', lat: 41.7868, lon: -87.7522 },
+      MEX: { name: 'Mexico City International', city: 'Mexico City', country: 'Mexico', code: 'MX', flag: '🇲🇽', lat: 19.4363, lon: -99.0721 },
+      MIA: { name: 'Miami International', city: 'Miami', country: 'United States', code: 'US', flag: '🇺🇸', lat: 25.7959, lon: -80.287 },
+      MLO: { name: 'Milos Island National', city: 'Milos', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 36.6969, lon: 24.4769 },
+      MSY: { name: 'Louis Armstrong New Orleans', city: 'New Orleans', country: 'United States', code: 'US', flag: '🇺🇸', lat: 29.9934, lon: -90.258 },
+      MUC: { name: 'Munich Airport', city: 'Munich', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 48.3537, lon: 11.775 },
+      MXP: { name: 'Milan Malpensa', city: 'Milan', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 45.6301, lon: 8.7231 },
+      NAP: { name: 'Naples International', city: 'Naples', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 40.886, lon: 14.2908 },
+      NAS: { name: 'Lynden Pindling International', city: 'Nassau', country: 'Bahamas', code: 'BS', flag: '🇧🇸', lat: 25.039, lon: -77.4662 },
+      NCE: { name: 'Nice Côte d’Azur', city: 'Nice', country: 'France', code: 'FR', flag: '🇫🇷', lat: 43.6584, lon: 7.2159 },
+      NUE: { name: 'Albrecht Dürer Nuremberg', city: 'Nuremberg', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 49.4987, lon: 11.0669 },
+      OAK: { name: 'Oakland International', city: 'Oakland', country: 'United States', code: 'US', flag: '🇺🇸', lat: 37.7126, lon: -122.2197 },
+      OAX: { name: 'Xoxocotlán International', city: 'Oaxaca', country: 'Mexico', code: 'MX', flag: '🇲🇽', lat: 16.9999, lon: -96.7266 },
+      OLB: { name: 'Olbia Costa Smeralda', city: 'Olbia', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 40.8987, lon: 9.5176 },
+      OPO: { name: 'Francisco Sá Carneiro', city: 'Porto', country: 'Portugal', code: 'PT', flag: '🇵🇹', lat: 41.2481, lon: -8.6814 },
+      ORD: { name: 'Chicago O’Hare International', city: 'Chicago', country: 'United States', code: 'US', flag: '🇺🇸', lat: 41.9742, lon: -87.9073 },
+      ORY: { name: 'Paris Orly', city: 'Paris', country: 'France', code: 'FR', flag: '🇫🇷', lat: 48.7262, lon: 2.3652 },
+      OSL: { name: 'Oslo Gardermoen', city: 'Oslo', country: 'Norway', code: 'NO', flag: '🇳🇴', lat: 60.1976, lon: 11.1004 },
+      PHX: { name: 'Phoenix Sky Harbor International', city: 'Phoenix', country: 'United States', code: 'US', flag: '🇺🇸', lat: 33.4342, lon: -112.0116 },
+      PMI: { name: 'Palma de Mallorca', city: 'Palma', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 39.5517, lon: 2.7388 },
+      PRG: { name: 'Václav Havel Airport Prague', city: 'Prague', country: 'Czech Republic', code: 'CZ', flag: '🇨🇿', lat: 50.1008, lon: 14.26 },
+      PTY: { name: 'Tocumen International', city: 'Panama City', country: 'Panama', code: 'PA', flag: '🇵🇦', lat: 9.0714, lon: -79.3835 },
+      PVK: { name: 'Aktion National Airport', city: 'Preveza / Lefkada', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 38.9255, lon: 20.7653 },
+      PVR: { name: 'Licenciado Gustavo Díaz Ordaz', city: 'Puerto Vallarta', country: 'Mexico', code: 'MX', flag: '🇲🇽', lat: 20.6801, lon: -105.2544 },
+      RDU: { name: 'Raleigh-Durham International', city: 'Raleigh', country: 'United States', code: 'US', flag: '🇺🇸', lat: 35.8801, lon: -78.788 },
+      SAN: { name: 'San Diego International', city: 'San Diego', country: 'United States', code: 'US', flag: '🇺🇸', lat: 32.7338, lon: -117.1933 },
+      SEA: { name: 'Seattle-Tacoma International', city: 'Seattle', country: 'United States', code: 'US', flag: '🇺🇸', lat: 47.4502, lon: -122.3088 },
+      SFO: { name: 'San Francisco International', city: 'San Francisco', country: 'United States', code: 'US', flag: '🇺🇸', lat: 37.6213, lon: -122.379 },
+      SJC: { name: 'Norman Y. Mineta San Jose', city: 'San Jose', country: 'United States', code: 'US', flag: '🇺🇸', lat: 37.3639, lon: -121.9289 },
+      SJD: { name: 'Los Cabos International', city: 'San José del Cabo', country: 'Mexico', code: 'MX', flag: '🇲🇽', lat: 23.1518, lon: -109.7215 },
+      SJO: { name: 'Juan Santamaría International', city: 'San José', country: 'Costa Rica', code: 'CR', flag: '🇨🇷', lat: 9.9939, lon: -84.2088 },
+      SJU: { name: 'Luis Muñoz Marín International', city: 'San Juan', country: 'Puerto Rico', code: 'PR', flag: '🇵🇷', lat: 18.4394, lon: -66.0018 },
+      SPU: { name: 'Split Airport', city: 'Split', country: 'Croatia', code: 'HR', flag: '🇭🇷', lat: 43.5389, lon: 16.298 },
+      SVQ: { name: 'Seville Airport', city: 'Seville', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 37.418, lon: -5.8931 },
+      SXM: { name: 'Princess Juliana International', city: 'St. Maarten', country: 'Sint Maarten', code: 'SX', flag: '🇸🇽', lat: 18.041, lon: -63.1089 },
+      TIV: { name: 'Tivat Airport', city: 'Tivat', country: 'Montenegro', code: 'ME', flag: '🇲🇪', lat: 42.4047, lon: 18.7233 },
+      TOS: { name: 'Tromsø Airport', city: 'Tromsø', country: 'Norway', code: 'NO', flag: '🇳🇴', lat: 69.6833, lon: 18.9189 },
+      TPA: { name: 'Tampa International', city: 'Tampa', country: 'United States', code: 'US', flag: '🇺🇸', lat: 27.9755, lon: -82.5332 },
+      TXL: { name: 'Berlin Tegel', city: 'Berlin', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 52.5597, lon: 13.2877 },
+      VIE: { name: 'Vienna International', city: 'Vienna', country: 'Austria', code: 'AT', flag: '🇦🇹', lat: 48.1103, lon: 16.5697 },
+      YVR: { name: 'Vancouver International', city: 'Vancouver', country: 'Canada', code: 'CA', flag: '🇨🇦', lat: 49.1967, lon: -123.1815 },
+      YYC: { name: 'Calgary International', city: 'Calgary', country: 'Canada', code: 'CA', flag: '🇨🇦', lat: 51.1215, lon: -114.0076 },
       YYZ: { name: 'Toronto Pearson International', city: 'Toronto', country: 'Canada', code: 'CA', flag: '🇨🇦', lat: 43.6777, lon: -79.6248 },
-      YVR: { name: 'Vancouver International', city: 'Vancouver', country: 'Canada', code: 'CA', flag: '🇨🇦', lat: 49.1967, lon: -123.1815 }
+      ZAG: { name: 'Zagreb Franjo Tuđman', city: 'Zagreb', country: 'Croatia', code: 'HR', flag: '🇭🇷', lat: 45.7429, lon: 16.0688 },
+      ZRH: { name: 'Zurich Airport', city: 'Zurich', country: 'Switzerland', code: 'CH', flag: '🇨🇭', lat: 47.4582, lon: 8.5555 }
     };
 
     const STORAGE_KEY = 'flight_by_schwarz_clean_v1';
+    const GIST_CFG_KEY = 'flight_by_schwarz_gist_cfg_v1';
+    const GIST_FILENAME = 'flight-by-schwarz-db.json';
 
     let flights = [];
     let currentTab = 'flights';
@@ -618,18 +692,261 @@
     let statsChartGranularity = 'year';
     let globeInstance = null;
 
+    function getGistConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(GIST_CFG_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function setGistConfig(cfg) {
+      localStorage.setItem(GIST_CFG_KEY, JSON.stringify(cfg));
+      updateCloudSyncBadge();
+    }
+
+    function updateCloudSyncBadge() {
+      const badge = document.getElementById('cloud-sync-badge');
+      const sub = document.getElementById('cloud-sync-subtext');
+      if (!badge || !sub) return;
+      const cfg = getGistConfig();
+      if (cfg.token && cfg.gistId) {
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400';
+        badge.textContent = 'Connected';
+        sub.textContent = cfg.lastSynced
+          ? `Last synced ${cfg.lastSynced} · Gist ${cfg.gistId.slice(0, 7)}…`
+          : `Auto-sync active · Gist ${cfg.gistId.slice(0, 7)}…`;
+      } else {
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white/60';
+        badge.textContent = 'Not Connected';
+        sub.textContent = 'Auto-save & sync flights across devices via private Gist';
+      }
+    }
+
+    function normalizeFlightRecord(f) {
+      const rawClass = f.rawCabinClass || f.cabinClass || '1';
+      return {
+        ...f,
+        rawCabinClass: rawClass,
+        cabinClass: normalizeCabinClass(rawClass)
+      };
+    }
+
     function loadFlights() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        flights = raw ? JSON.parse(raw) : [];
+        const parsed = raw ? JSON.parse(raw) : [];
+        flights = Array.isArray(parsed) ? parsed.map(normalizeFlightRecord) : [];
       } catch {
         flights = [];
       }
-      saveFlights();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
     }
 
-    function saveFlights() {
+    function saveFlights(skipCloudPush = false) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
+      if (!skipCloudPush) {
+        scheduleCloudPush();
+      }
+    }
+
+    function scheduleCloudPush() {
+      const cfg = getGistConfig();
+      if (!cfg.token || !cfg.gistId || cfg.autoSync === false) return;
+      clearTimeout(window._cloudPushTimer);
+      window._cloudPushTimer = setTimeout(() => {
+        pushFlightsToGist(true);
+      }, 1200);
+    }
+
+    async function pushFlightsToGist(silent = false) {
+      const cfg = getGistConfig();
+      if (!cfg.token) {
+        if (!silent) showToast('Enter a GitHub token first');
+        return false;
+      }
+      const payload = {
+        description: 'Flight by Schwarz — Personal Cloud Flight Database',
+        public: false,
+        files: {
+          [GIST_FILENAME]: {
+            content: JSON.stringify({
+              updatedAt: new Date().toISOString(),
+              count: flights.length,
+              flights
+            }, null, 2)
+          }
+        }
+      };
+
+      try {
+        const isUpdate = Boolean(cfg.gistId);
+        const url = isUpdate
+          ? `https://api.github.com/gists/${cfg.gistId}`
+          : 'https://api.github.com/gists';
+        const res = await fetch(url, {
+          method: isUpdate ? 'PATCH' : 'POST',
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': `Bearer ${cfg.token.trim()}`,
+            'X-GitHub-Api-Version': '2026-03-10',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.message || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setGistConfig({
+          ...cfg,
+          gistId: data.id,
+          autoSync: cfg.autoSync !== false,
+          lastSynced: nowStr
+        });
+        if (!silent) showToast(`Synced ${flights.length} flights to GitHub Gist`);
+        return true;
+      } catch (err) {
+        console.error('Gist push failed:', err);
+        if (!silent) showToast(`Sync failed: ${err.message}`);
+        return false;
+      }
+    }
+
+    async function pullFlightsFromGist(silent = false) {
+      const cfg = getGistConfig();
+      if (!cfg.token || !cfg.gistId) {
+        if (!silent) showToast('Token and Gist ID required to pull');
+        return false;
+      }
+      try {
+        const res = await fetch(`https://api.github.com/gists/${cfg.gistId.trim()}`, {
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': `Bearer ${cfg.token.trim()}`,
+            'X-GitHub-Api-Version': '2026-03-10'
+          }
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.message || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const fileObj = data.files?.[GIST_FILENAME] || Object.values(data.files || {})[0];
+        if (!fileObj || !fileObj.content) throw new Error('No flight JSON found in Gist');
+
+        let rawContent = fileObj.content;
+        if (fileObj.truncated && fileObj.raw_url) {
+          const rawRes = await fetch(fileObj.raw_url);
+          rawContent = await rawRes.text();
+        }
+        const parsed = JSON.parse(rawContent);
+        const remoteFlights = Array.isArray(parsed) ? parsed : (parsed.flights || []);
+        if (!Array.isArray(remoteFlights)) throw new Error('Invalid Gist JSON format');
+
+        flights = remoteFlights.map(normalizeFlightRecord);
+        saveFlights(true);
+        const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setGistConfig({ ...cfg, lastSynced: nowStr });
+        updateGlobeRoutes();
+        renderFlightsList();
+        renderProfileOverview();
+        if (!silent) showToast(`Pulled ${flights.length} flights from GitHub Gist`);
+        return true;
+      } catch (err) {
+        console.error('Gist pull failed:', err);
+        if (!silent) showToast(`Pull failed: ${err.message}`);
+        return false;
+      }
+    }
+
+    function openCloudSyncModal() {
+      const cfg = getGistConfig();
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-white">GitHub Gist Cloud Sync</h2>
+              <p class="text-xs text-white/55">Private, free multi-device database backup</p>
+            </div>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+
+          <div class="rounded-2xl bg-[#1A1A20] p-3.5 border border-white/10 space-y-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-white/65 mb-1">GitHub Personal Access Token (Classic with <code class="text-periwinkle">gist</code> scope)</label>
+              <input id="gist-token-input" type="password" value="${escapeHtml(cfg.token || '')}" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                class="w-full bg-[#111114] text-white text-xs px-3 py-2.5 rounded-xl border border-white/10 focus:border-periwinkle outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-white/65 mb-1">Gist ID <span class="text-white/40">(leave blank on first device to auto-create)</span></label>
+              <div class="flex gap-2">
+                <input id="gist-id-input" type="text" value="${escapeHtml(cfg.gistId || '')}" placeholder="Auto-generated after first Push"
+                  class="flex-1 bg-[#111114] text-white text-xs px-3 py-2.5 rounded-xl border border-white/10 focus:border-periwinkle outline-none" />
+                ${cfg.gistId ? `<button type="button" onclick="navigator.clipboard.writeText('${escapeHtml(cfg.gistId)}'); showToast('Gist ID copied')"
+                  class="px-3 rounded-xl bg-white/10 text-xs font-bold text-white">Copy</button>` : ''}
+              </div>
+            </div>
+
+            <label class="flex items-center justify-between pt-1 cursor-pointer">
+              <span class="text-xs text-white/80 font-medium">Auto-push whenever flights change</span>
+              <input id="gist-autosync-input" type="checkbox" ${cfg.autoSync !== false ? 'checked' : ''}
+                class="w-4 h-4 accent-[#6E75F7]" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="saveAndPushGist()" class="py-3 rounded-xl bg-periwinkle text-xs font-bold text-white">
+              Save & Push to Cloud
+            </button>
+            <button onclick="saveAndPullGist()" class="py-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">
+              Pull from Cloud
+            </button>
+          </div>
+
+          ${cfg.token ? `
+            <button onclick="disconnectGistSync()" class="w-full py-2 text-xs font-semibold text-red-400 hover:text-red-300">
+              Disconnect Cloud Sync on This Device
+            </button>
+          ` : ''}
+        </div>
+      `);
+    }
+
+    async function saveAndPushGist() {
+      const token = (document.getElementById('gist-token-input')?.value || '').trim();
+      const gistId = (document.getElementById('gist-id-input')?.value || '').trim();
+      const autoSync = Boolean(document.getElementById('gist-autosync-input')?.checked);
+      if (!token) {
+        showToast('Please paste your GitHub token');
+        return;
+      }
+      setGistConfig({ ...getGistConfig(), token, gistId, autoSync });
+      const ok = await pushFlightsToGist(false);
+      if (ok) openCloudSyncModal();
+    }
+
+    async function saveAndPullGist() {
+      const token = (document.getElementById('gist-token-input')?.value || '').trim();
+      const gistId = (document.getElementById('gist-id-input')?.value || '').trim();
+      const autoSync = Boolean(document.getElementById('gist-autosync-input')?.checked);
+      if (!token || !gistId) {
+        showToast('Enter both Token and Gist ID to pull');
+        return;
+      }
+      setGistConfig({ ...getGistConfig(), token, gistId, autoSync });
+      const ok = await pullFlightsFromGist(false);
+      if (ok) closeModal();
+    }
+
+    function disconnectGistSync() {
+      localStorage.removeItem(GIST_CFG_KEY);
+      updateCloudSyncBadge();
+      closeModal();
+      showToast('Disconnected GitHub Gist sync');
     }
 
     function showToast(msg) {
@@ -673,7 +990,17 @@
         NH: { bg: '#1D4ED8', symbol: 'ANA', color: '#38BDF8' },
         LH: { bg: '#FACC15', symbol: '🦅', color: '#1E3A8A' },
         AA: { bg: '#1D4ED8', symbol: 'AA', color: '#FFF' },
-        DL: { bg: '#991B1B', symbol: '▲', color: '#FFF' }
+        DL: { bg: '#991B1B', symbol: '▲', color: '#FFF' },
+        PS: { bg: '#0284C7', symbol: '🔱', color: '#FACC15' },
+        HV: { bg: '#16A34A', symbol: 'HV', color: '#FFF' },
+        F9: { bg: '#15803D', symbol: 'F9', color: '#FFF' },
+        EI: { bg: '#0D9488', symbol: '☘', color: '#FFF' },
+        VY: { bg: '#FACC15', symbol: 'VY', color: '#1E293B' },
+        TP: { bg: '#DC2626', symbol: 'TP', color: '#22C55E' },
+        AC: { bg: '#DC2626', symbol: '🍁', color: '#FFF' },
+        NK: { bg: '#FACC15', symbol: 'NK', color: '#000' },
+        AS: { bg: '#0369A1', symbol: 'AS', color: '#5EEAD4' },
+        B6: { bg: '#1E40AF', symbol: 'B6', color: '#38BDF8' }
       };
       const cfg = map[code] || { bg: '#6E75F7', symbol: code || '✈', color: '#FFF' };
       return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-extrabold shrink-0" style="background:${cfg.bg};color:${cfg.color}">${cfg.symbol}</span>`;
@@ -845,9 +1172,9 @@
 
       const profileBadge = document.getElementById('dock-profile-badge');
       if (tab === 'profile') {
-        profileBadge.className = 'w-8 h-8 rounded-full bg-white text-[#1C1D3A] flex items-center justify-center shadow';
+        profileBadge.className = 'w-8 h-8 rounded-full flex items-center justify-center overflow-hidden shadow ring-2 ring-periwinkle scale-105 transition';
       } else {
-        profileBadge.className = 'w-8 h-8 rounded-full flex items-center justify-center text-[#8E8E93]';
+        profileBadge.className = 'w-8 h-8 rounded-full flex items-center justify-center overflow-hidden opacity-85 transition ring-1 ring-white/20';
       }
 
       if (tab === 'flights') renderFlightsList();
@@ -880,11 +1207,11 @@
     function normalizeCabinClass(raw) {
       if (!raw) return 'Economy';
       const v = raw.toString().trim().toLowerCase();
-      if (v === '10' || v.includes('basic') || (v.includes('econ') && !v.includes('prem'))) return 'Economy';
-      if (v === '20' || v.includes('prem') || v.includes('comfort') || v.includes('plus') || v.includes('extra')) return 'Premium Economy';
-      if (v === '30' || v.includes('bus') || v.includes('polaris') || v.includes('club') || v.includes('mint') || v.includes('delta one')) return 'Business';
-      if (v === '40' || v.includes('first')) return 'First Class';
-      if (v === '50' || v.includes('priv') || v.includes('charter')) return 'Private';
+      if (v === '1' || v === '10' || v.includes('basic') || (v.includes('econ') && !v.includes('prem') && !v.includes('plus'))) return 'Economy';
+      if (v === '2' || v === '20' || v.includes('prem') || v.includes('comfort') || v.includes('plus') || v.includes('extra')) return 'Premium Economy';
+      if (v === '3' || v === '30' || v.includes('bus') || v.includes('polaris') || v.includes('club') || v.includes('mint') || v.includes('delta one')) return 'Business';
+      if (v === '4' || v === '40' || v.includes('first')) return 'First Class';
+      if (v === '5' || v === '50' || v.includes('priv') || v.includes('charter')) return 'Private';
       return raw.toString().trim();
     }
 
@@ -1747,10 +2074,10 @@
 
           <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-2.5">
             <div class="text-sm font-bold text-white">1. Upload MyFlights / CSV / JSON Export</div>
-            <p class="text-xs text-white/60">Supports exports from <strong>MyFlights</strong> (.myflights, .json, .csv), <strong>MyFlightradar24</strong>, <strong>Aviate</strong>, or Flight by Schwarz backups.</p>
+            <p class="text-xs text-white/60">Supports exports from <strong>MyFlights</strong> (.tsv, .csv, .myflights, .json), <strong>MyFlightradar24</strong>, <strong>Aviate</strong>, or Flight by Schwarz backups.</p>
             <label class="block w-full py-3 rounded-xl bg-periwinkle text-center text-xs font-bold text-white cursor-pointer">
               Select MyFlights / CSV / JSON File
-              <input type="file" accept=".csv,.json,.myflights,.txt,.xml" onchange="handleUniversalFileUpload(event)" class="hidden" />
+              <input type="file" accept=".tsv,.csv,.json,.myflights,.txt,.xml" onchange="handleUniversalFileUpload(event)" class="hidden" />
             </label>
           </div>
 
@@ -1766,7 +2093,10 @@
       `);
     }
 
-    function parseCsvRow(row) {
+    function parseDelimitedRow(row, delimiter = ',') {
+      if (delimiter === '\t') {
+        return row.split('\t').map(c => c.replace(/^"|"$/g, '').trim());
+      }
       const result = [];
       let cur = '';
       let inQuotes = false;
@@ -1774,7 +2104,7 @@
         const ch = row[i];
         if (ch === '"') {
           inQuotes = !inQuotes;
-        } else if (ch === ',' && !inQuotes) {
+        } else if (ch === delimiter && !inQuotes) {
           result.push(cur.trim());
           cur = '';
         } else {
@@ -1800,13 +2130,37 @@
       return '2024-01-01';
     }
 
+    function formatClockTime(raw, fallback = '10:00 AM') {
+      if (!raw) return fallback;
+      const s = raw.trim();
+      if (/[AP]M$/i.test(s)) return s;
+      const m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (!m) return fallback;
+      let hh = parseInt(m[1], 10);
+      const mm = m[2];
+      const ampm = hh >= 12 ? 'PM' : 'AM';
+      hh = hh % 12 || 12;
+      return `${hh}:${mm} ${ampm}`;
+    }
+
+    function parseDurationMinutes(raw, fallbackDist = 900) {
+      if (raw) {
+        const parts = raw.trim().split(':').map(Number);
+        if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+          const mins = parts[0] * 60 + parts[1] + (parts[2] ? Math.round(parts[2] / 60) : 0);
+          if (mins > 0) return mins;
+        }
+      }
+      return Math.round((fallbackDist / 490) * 60) + 30;
+    }
+
     function handleUniversalFileUpload(e) {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
         const text = ev.target.result || '';
-        let importedCount = 0;
+        const importedRows = [];
         const today = new Date().toISOString().slice(0, 10);
 
         try {
@@ -1822,9 +2176,9 @@
               const o = AIRPORTS[orig], d = AIRPORTS[dest];
               const dist = item.distanceMi || ((o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 950);
 
-              flights.push({
+              importedRows.push({
                 id: 'imp-' + Date.now() + '-' + idx,
-                tripId: item.tripId || ('trip-imp-' + date + '-' + orig),
+                tripId: item.tripId || ('trip-imp-' + date + '-' + orig + '-' + idx),
                 tripTitle: `${o?.city || orig} → ${d?.city || dest}`,
                 date,
                 airline: flightNo.slice(0, 2),
@@ -1832,13 +2186,14 @@
                 flightNo,
                 orig,
                 dest,
-                depTime: item.depTime || item.departureTime || '10:00 AM',
-                arrTime: item.arrTime || item.arrivalTime || '1:00 PM',
+                depTime: formatClockTime(item.depTime || item.departureTime, '10:00 AM'),
+                arrTime: formatClockTime(item.arrTime || item.arrivalTime, '1:00 PM'),
                 dayOffset: 0,
                 status: date > today ? 'Active' : 'Finished',
                 statusLabel: 'On time',
-                cabinClass: normalizeCabinClass(item.cabinClass || item.flightClass || item.class || item.cabin || 'Economy'),
-                aircraft: item.aircraft || 'Boeing 737-800',
+                rawCabinClass: (item.rawCabinClass || item.cabinClass || item.flightClass || item.class || item.cabin || '1').toString(),
+                cabinClass: normalizeCabinClass(item.rawCabinClass || item.cabinClass || item.flightClass || item.class || item.cabin || 'Economy'),
+                aircraft: item.aircraft || '',
                 registration: item.registration || item.tail || '',
                 seat: item.seat || item.seatNumber || '',
                 seatType: item.seatType || '',
@@ -1848,13 +2203,13 @@
                 distanceMi: dist,
                 durationMin: item.durationMin || Math.round((dist / 490) * 60) + 30
               });
-              importedCount++;
             });
           }
         } catch {
           const lines = text.split(/\r?\n/).filter(l => l.trim());
           if (lines.length >= 2) {
-            const headers = parseCsvRow(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+            const delimiter = lines[0].includes('\t') ? '\t' : ',';
+            const headers = parseDelimitedRow(lines[0], delimiter).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
             const findColIdx = (...names) => headers.findIndex(h => names.some(n => h === n || h.includes(n)));
 
             const idxDate = findColIdx('date', 'departuredate');
@@ -1863,6 +2218,7 @@
             const idxTo = findColIdx('to', 'destination', 'arrivalairport', 'arr');
             const idxDepTime = findColIdx('deptime', 'departuretime');
             const idxArrTime = findColIdx('arrtime', 'arrivaltime');
+            const idxDuration = findColIdx('duration', 'flighttime');
             const idxAirline = findColIdx('airline', 'carrier');
             const idxAircraft = findColIdx('aircraft', 'equipment', 'plane');
             const idxReg = findColIdx('registration', 'tail');
@@ -1874,14 +2230,20 @@
 
             const extractIata = (val) => {
               if (!val) return '';
-              const paren = val.match(/\(([A-Z]{3})\)/);
-              if (paren) return paren[1];
-              const token = val.toUpperCase().match(/\b([A-Z]{3})\b/);
-              return token ? token[1] : '';
+              const s = val.toString().trim().toUpperCase();
+              // Priority 1: "(IAH/KIAH)" or "(IAH)"
+              const parenPair = s.match(/\(([A-Z]{3})(?:\/[A-Z0-9]{3,4})?\)/);
+              if (parenPair) return parenPair[1];
+              // Priority 2: exact 3-letter airport code cell
+              if (/^[A-Z]{3}$/.test(s)) return s;
+              // Priority 3: known airport code token
+              const tokens = s.match(/\b[A-Z]{3}\b/g) || [];
+              const known = tokens.find(t => AIRPORTS[t]);
+              return known || (tokens[0] || '');
             };
 
             lines.slice(1).forEach((line, idx) => {
-              const cols = parseCsvRow(line);
+              const cols = parseDelimitedRow(line, delimiter);
               let orig = idxFrom >= 0 ? extractIata(cols[idxFrom]) : '';
               let dest = idxTo >= 0 ? extractIata(cols[idxTo]) : '';
 
@@ -1889,7 +2251,7 @@
                 const iataMatches = [];
                 cols.forEach(c => {
                   const code = extractIata(c);
-                  if (code && (AIRPORTS[code] || /^[A-Z]{3}$/.test(c.trim()))) iataMatches.push(code);
+                  if (code && AIRPORTS[code]) iataMatches.push(code);
                 });
                 if (iataMatches.length >= 2) {
                   orig = orig || iataMatches[0];
@@ -1898,33 +2260,44 @@
               }
 
               if (orig && dest) {
-                const dateCol = idxDate >= 0 ? cols[idxDate] : (cols.find(c => /\b(19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/(19|20)\d{2}\b/.test(c)) || '');
+                const dateCol = idxDate >= 0 ? cols[idxDate] : (cols.find(c => /\b(19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}\b/.test(c)) || '');
                 const date = normalizeDateString(dateCol);
-                const rawFn = idxFlight >= 0 ? cols[idxFlight] : (cols.find(c => /^[A-Z0-9]{2}\s?\d{1,4}$/i.test(c)) || '');
-                const fnMatch = rawFn.replace(/\s+/, '').toUpperCase();
-                const rawAirline = idxAirline >= 0 ? cols[idxAirline].replace(/\s*\([A-Z0-9/]+\)\s*$/, '').trim() : '';
-                const rawAircraft = idxAircraft >= 0 ? cols[idxAircraft].replace(/\s*\([A-Z0-9-]+\)\s*$/, '').trim() : '';
+                const rawFn = idxFlight >= 0 ? cols[idxFlight] : '';
+                const fnMatch = rawFn.replace(/\s+/g, '').toUpperCase();
+
+                const rawAirlineCell = idxAirline >= 0 ? (cols[idxAirline] || '') : '';
+                const airlineCodeMatch = rawAirlineCell.match(/\(([A-Z0-9]{2})(?:\/[A-Z0-9]{3})?\)/i);
+                const airlineCode = airlineCodeMatch
+                  ? airlineCodeMatch[1].toUpperCase()
+                  : (fnMatch.match(/^([A-Z]{2})/)?.[1] || 'FL');
+                const cleanAirlineName = rawAirlineCell.replace(/\s*\([A-Z0-9/]+\)\s*$/i, '').trim() || airlineCode;
+
+                const rawAircraftCell = idxAircraft >= 0 ? (cols[idxAircraft] || '') : '';
+                const cleanAircraft = rawAircraftCell.replace(/\s*\([A-Z0-9-]+\)\s*$/i, '').trim();
+
                 const rawClass = idxClass >= 0 ? cols[idxClass] : '';
                 const o = AIRPORTS[orig], d = AIRPORTS[dest];
                 const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 900;
+                const durMin = parseDurationMinutes(idxDuration >= 0 ? cols[idxDuration] : '', dist);
 
-                flights.push({
-                  id: 'csv-' + Date.now() + '-' + idx,
-                  tripId: 'trip-csv-' + date + '-' + orig,
+                importedRows.push({
+                  id: 'tsv-' + Date.now() + '-' + idx,
+                  tripId: 'trip-' + date + '-' + orig + '-' + idx,
                   tripTitle: `${o?.city || orig} → ${d?.city || dest}`,
                   date,
-                  airline: fnMatch ? fnMatch.slice(0, 2) : (rawAirline.slice(0, 2).toUpperCase() || 'FL'),
-                  airlineName: rawAirline || (fnMatch ? fnMatch.slice(0, 2) : 'Imported'),
+                  airline: airlineCode,
+                  airlineName: cleanAirlineName,
                   flightNo: fnMatch || `${orig}-${dest}`,
                   orig,
                   dest,
-                  depTime: (idxDepTime >= 0 && cols[idxDepTime]) ? cols[idxDepTime].slice(0, 5) : '10:00 AM',
-                  arrTime: (idxArrTime >= 0 && cols[idxArrTime]) ? cols[idxArrTime].slice(0, 5) : '1:15 PM',
+                  depTime: formatClockTime(idxDepTime >= 0 ? cols[idxDepTime] : '', '10:00 AM'),
+                  arrTime: formatClockTime(idxArrTime >= 0 ? cols[idxArrTime] : '', '1:15 PM'),
                   dayOffset: 0,
                   status: date > today ? 'Active' : 'Finished',
                   statusLabel: 'On time',
+                  rawCabinClass: rawClass || '1',
                   cabinClass: normalizeCabinClass(rawClass),
-                  aircraft: rawAircraft || 'Imported Aircraft',
+                  aircraft: cleanAircraft,
                   registration: idxReg >= 0 ? (cols[idxReg] || '') : '',
                   seat: idxSeat >= 0 ? (cols[idxSeat] || '') : '',
                   seatType: idxSeatType >= 0 ? (cols[idxSeatType] || '') : '',
@@ -1932,21 +2305,39 @@
                   pnr: '',
                   note: idxNote >= 0 ? (cols[idxNote] || '') : '',
                   distanceMi: dist,
-                  durationMin: Math.round((dist / 490) * 60) + 30
+                  durationMin: durMin
                 });
-                importedCount++;
               }
             });
           }
         }
 
-        if (importedCount > 0) {
+        // Group consecutive same-day / next-day connecting legs into multi-leg journey cards
+        for (let i = 0; i < importedRows.length - 1; i++) {
+          const cur = importedRows[i];
+          const nxt = importedRows[i + 1];
+          const dayDiff = (new Date(nxt.date + 'T12:00:00') - new Date(cur.date + 'T12:00:00')) / 86400000;
+          if (cur.dest === nxt.orig && dayDiff >= 0 && dayDiff <= 1) {
+            nxt.tripId = cur.tripId;
+            const firstOrig = importedRows.find(r => r.tripId === cur.tripId)?.orig || cur.orig;
+            const originCity = AIRPORTS[firstOrig]?.city || firstOrig;
+            const finalDestCity = AIRPORTS[nxt.dest]?.city || nxt.dest;
+            const combinedTitle = `${originCity} → ${finalDestCity}`;
+            importedRows.forEach(r => {
+              if (r.tripId === cur.tripId) r.tripTitle = combinedTitle;
+            });
+            cur.layoverText = `Connection at ${cur.dest}`;
+          }
+        }
+
+        if (importedRows.length > 0) {
+          flights.push(...importedRows);
           saveFlights();
           updateGlobeRoutes();
           closeModal();
           renderFlightsList();
           renderProfileOverview();
-          showToast(`Imported ${importedCount} flights into Flight by Schwarz`);
+          showToast(`Imported ${importedRows.length} flights into Flight by Schwarz`);
         } else {
           showToast('No valid flight rows found in file');
         }
@@ -2074,14 +2465,19 @@
       showToast('Downloaded flight-by-schwarz-backup.json');
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
       loadFlights();
+      updateCloudSyncBadge();
       initGlobe();
       renderFlightsList();
       renderProfileOverview();
+      const cfg = getGistConfig();
+      if (cfg.token && cfg.gistId && cfg.autoSync !== false) {
+        await pullFlightsFromGist(true);
+      }
     });
   </script>
 </body>
