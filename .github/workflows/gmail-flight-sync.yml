@@ -158,10 +158,17 @@ jobs:
               )
               return any(re.search(p, text, re.I) for p in patterns)
 
+          def detect_airline_code(text, airline_codes):
+              lower_text = re.sub(r"\s+", " ", text.lower())
+              for name in sorted(airline_codes.keys(), key=len, reverse=True):
+                  if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", lower_text):
+                      return airline_codes[name]
+              return None
+
           def extract_flight_number(text, airline_codes, iata_to_names):
-              labeled = re.search(r"\b(?:flight|flt)\s*[:#\-]?\s*([A-Z0-9]{2})\s?(\d{1,4})\b", text, re.I)
-              if labeled:
-                  return f"{labeled.group(1).upper()}{labeled.group(2)}"
+              labeled_carrier = re.search(r"\b(?:flight|flt)\s*[:#\-]?\s*([A-Z]{2})\s?(\d{1,4})\b", text, re.I)
+              if labeled_carrier:
+                  return f"{labeled_carrier.group(1).upper()}{labeled_carrier.group(2)}"
 
               for match in re.finditer(r"\b([A-Z]{2})\s?(\d{1,4})\b", text):
                   carrier, num = match.group(1).upper(), match.group(2)
@@ -177,10 +184,9 @@ jobs:
 
               bare_num = re.search(r"\b(?:flight|flt)\s*#?\s*[:#\-]?\s*(\d{1,4})\b", text, re.I)
               if bare_num:
-                  lower_text = re.sub(r"\s+", " ", text.lower())
-                  for name in sorted(airline_codes.keys(), key=len, reverse=True):
-                      if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", lower_text):
-                          return f"{airline_codes[name]}{bare_num.group(1)}"
+                  detected = detect_airline_code(text, airline_codes)
+                  if detected:
+                      return f"{detected}{bare_num.group(1)}"
 
               return None
 
@@ -395,8 +401,12 @@ jobs:
                   flight_no = extract_flight_number(text, airline_codes, iata_to_names)
                   orig, dest = extract_route_pair(text, airport_coords)
                   flight_date = extract_flight_date(text, today_str)
+                  detected_airline = detect_airline_code(text, airline_codes)
 
                   if flight_no and orig and dest:
+                      carrier_code = detected_airline or (flight_no[:2] if flight_no[:2].isalpha() else "")
+                      if detected_airline and not flight_no[:2].isalpha():
+                          flight_no = f"{detected_airline}{flight_no}"
                       dedup_key = f"{flight_date}|{flight_no}|{orig}|{dest}"
                       if dedup_key in seen_keys:
                           continue
@@ -411,8 +421,8 @@ jobs:
                           "tripId": f"trip-gm-{m['id']}",
                           "tripTitle": f"{o_city} → {d_city}",
                           "date": flight_date,
-                          "airline": flight_no[:2],
-                          "airlineName": flight_no[:2],
+                          "airline": carrier_code,
+                          "airlineName": carrier_code,
                           "flightNo": flight_no,
                           "orig": orig,
                           "dest": dest,
