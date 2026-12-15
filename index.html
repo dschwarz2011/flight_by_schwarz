@@ -971,12 +971,16 @@
       return `${formatted} · ${count} flight${count > 1 ? 's' : ''}`;
     }
 
-    function getAirlineColorBadge(clean) {
+    function getAirlineHue(clean) {
       let hash = 0;
       for (let i = 0; i < clean.length; i++) hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
-      const hue = hash % 360;
+      return hash % 360;
+    }
+
+    function getAirlineColorBadge(clean) {
+      const hue = getAirlineHue(clean);
       const label = clean.slice(0, 2) || '✈';
-      return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-extrabold shrink-0" style="background:hsl(${hue}, 68%, 46%);color:#FFF">${escapeHtml(label)}</span>`;
+      return `<span class="inline-flex items-center justify-center w-6 h-6 rounded-lg text-[10px] font-extrabold shrink-0 shadow-sm" style="background:linear-gradient(135deg, hsl(${hue}, 76%, 50%), hsl(${(hue + 28) % 360}, 72%, 38%));color:#FFF;border:1px solid hsla(${hue}, 85%, 70%, 0.35)">${escapeHtml(label)}</span>`;
     }
 
     function handleAirlineLogoError(imgEl, clean) {
@@ -996,11 +1000,13 @@
       if (!/^[A-Z]{2}$/.test(clean)) {
         return getAirlineColorBadge(clean);
       }
-      const primaryUrl = `https://pics.avs.io/64/64/${clean}.png`;
+      const hue = getAirlineHue(clean);
+      const primaryUrl = `https://pics.avs.io/120/120/${clean}.png`;
       return `
-        <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-white overflow-hidden shrink-0 ring-1 ring-white/15">
+        <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg overflow-hidden shrink-0 shadow-sm"
+          style="background:radial-gradient(circle at 30% 25%, hsla(${hue}, 82%, 58%, 0.28), hsla(${hue}, 70%, 22%, 0.65));border:1px solid hsla(${hue}, 80%, 65%, 0.45)">
           <img src="${primaryUrl}" data-logo-stage="0" alt="${escapeHtml(clean)}" loading="lazy"
-            class="w-full h-full object-contain p-0.5"
+            class="w-full h-full object-contain p-0.5 rounded-md"
             onerror="handleAirlineLogoError(this, '${escapeHtml(clean)}')" />
         </span>
       `;
