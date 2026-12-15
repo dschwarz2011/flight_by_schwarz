@@ -40,7 +40,9 @@ jobs:
         run: |
           python - <<'EOF'
           import base64
+          import csv
           import datetime as dt
+          import io
           import json
           import math
           import os
@@ -52,8 +54,11 @@ jobs:
 
           GIST_FILENAME = "flight-by-schwarz-db.json"
           DEFAULT_THREE_DAYS_AGO_EPOCH = 1797094380  # 2026-12-12 10:53:00 CST
+          OURAIRPORTS_CSV_URL = "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv"
 
           ALLOWED_AIRLINE_DOMAINS = (
+              "dschwarz2011@gmail.com",
+              "bbschwarz17@gmail.com",
               "ryanair.com",
               "vueling.com",
               "volotea.com",
@@ -68,32 +73,38 @@ jobs:
               "iberia.com",
           )
 
-          AIRPORT_COORDS = {
-              "IAH": (29.9902, -95.3368, "Houston"),
-              "HOU": (29.6454, -95.2789, "Houston"),
-              "DEN": (39.8561, -104.6737, "Denver"),
-              "DFW": (32.8998, -97.0403, "Dallas"),
-              "LAX": (33.9416, -118.4085, "Los Angeles"),
-              "SFO": (37.6213, -122.3790, "San Francisco"),
-              "SEA": (47.4502, -122.3088, "Seattle"),
-              "JFK": (40.6413, -73.7781, "New York"),
-              "EWR": (40.6895, -74.1745, "Newark"),
-              "LGA": (40.7769, -73.8740, "New York"),
-              "MAD": (40.4983, -3.5676, "Madrid"),
-              "BCN": (41.2974, 2.0833, "Barcelona"),
-              "CDG": (49.0097, 2.5479, "Paris"),
-              "AMS": (52.3105, 4.7683, "Amsterdam"),
-              "LHR": (51.4700, -0.4543, "London"),
-              "LGW": (51.1537, -0.1821, "London"),
-              "MAN": (53.3537, -2.2750, "Manchester"),
-              "LPA": (27.9319, -15.3866, "Las Palmas"),
-              "ACE": (28.9455, -13.6052, "Arrecife"),
-              "FUE": (28.4527, -13.8638, "Puerto del Rosario"),
-              "FCO": (41.8003, 12.2389, "Rome"),
-              "MXP": (45.6301, 8.7231, "Milan"),
-              "LIS": (38.7742, -9.1342, "Lisbon"),
-              "DUB": (53.4264, -6.2499, "Dublin"),
+          NON_FLIGHT_PREFIXES = {
+              "USD", "EUR", "GBP", "CAD", "AUD", "CHF", "JPY", "MXN",
+              "PDF", "XML", "CSV", "ZIP", "PNG", "JPG", "HTML", "HTTP",
+              "UTC", "GMT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT", "CET", "CEST",
           }
+
+          def load_airport_coords():
+              req = urllib.request.Request(
+                  OURAIRPORTS_CSV_URL,
+                  headers={"User-Agent": "FlightBySchwarzSync/1.0"},
+              )
+              with urllib.request.urlopen(req, timeout=25) as resp:
+                  raw = resp.read().decode("utf-8", errors="ignore")
+
+              coords = {}
+              reader = csv.DictReader(io.StringIO(raw))
+              for row in reader:
+                  iata = (row.get("iata_code") or "").strip().upper()
+                  ftype = (row.get("type") or "").strip()
+                  if len(iata) != 3 or not iata.isalpha() or ftype == "closed":
+                      continue
+                  try:
+                      lat = float(row["latitude_deg"])
+                      lon = float(row["longitude_deg"])
+                  except (TypeError, ValueError):
+                      continue
+                  city = (row.get("municipality") or row.get("name") or iata).strip()
+                  coords[iata] = (lat, lon, city)
+
+              if not coords:
+                  raise RuntimeError("Dynamic airport load returned empty airport map; aborting sync.")
+              return coords
 
           def haversine_miles(lat1, lon1, lat2, lon2):
               r = 3958.8
@@ -102,6 +113,51 @@ jobs:
               dl = math.radians(lon2 - lon1)
               a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
               return round(r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)))
+
+          def extract_flight_number(text):
+              # Prefer explicit "Flight WN 2097" / "Flight: UA412" markers first
+              labeled = re.search(r"\b(?:flight|flt)\s*[:#-]?\s*([A-Z0-9]{2})\s?(\d{1,4})\b", text, re.I)
+              if labeled:
+                  return f"{labeled.group(1).upper()}{labeled.group(2)}"
+
+              for match in re.finditer(r"\b([A-Z]{2})\s?(\d{1,4})\b", text):
+                  carrier, num = match.group(1), match.group(2)
+                  # Skip currency/time/unit tokens like "USD 25" or "PM 10"
+                  start_ctx = text[max(0, match.start() - 4):match.start()].upper()
+                  if any(tok in start_ctx for tok in ("USD", "EUR", "GBP", "CAD", "AUD")):
+                      continue
+                  if f"{carrier}{num}" in NON_FLIGHT_PREFIXES:
+                      continue
+                  return f"{carrier}{num}"
+              return None
+
+          def extract_route_pair(text, airport_coords):
+              # 1. Look for explicit directional route patterns like "IAH -> DEN", "IAH to DEN", "IAH - DEN", "IAH / DEN"
+              route_patterns = (
+                  r"\b([A-Z]{3})\s*(?:->|→|–|—|-|/|to)\s*([A-Z]{3})\b",
+                  r"\bfrom\s+([A-Z]{3})\s+to\s+([A-Z]{3})\b",
+              )
+              for pat in route_patterns:
+                  for m in re.finditer(pat, text, re.I):
+                      o, d = m.group(1).upper(), m.group(2).upper()
+                      if o != d and o in airport_coords and d in airport_coords:
+                          if o not in NON_FLIGHT_PREFIXES and d not in NON_FLIGHT_PREFIXES:
+                              return o, d
+
+              # 2. Fallback: look for IATA codes near flight/departure/arrival context
+              flight_windows = [
+                  m.group(0)
+                  for m in re.finditer(r".{0,140}\b(?:flight|depart|arrives?|boarding|gate|terminal)\b.{0,140}", text, re.I)
+              ]
+              for win in flight_windows:
+                  codes = [
+                      c for c in re.findall(r"\b[A-Z]{3}\b", win)
+                      if c in airport_coords and c not in NON_FLIGHT_PREFIXES
+                  ]
+                  if len(codes) >= 2 and codes[0] != codes[1]:
+                      return codes[0], codes[1]
+
+              return None, None
 
           def get_gmail_service(refresh_token):
               creds = Credentials(
@@ -193,7 +249,7 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as resp:
                   resp.read()
 
-          def sync_account(label_name, refresh_token, gist_id, gh_pat):
+          def sync_account(label_name, refresh_token, gist_id, gh_pat, airport_coords):
               if not refresh_token or not gist_id:
                   print(f"[{label_name}] Skipped: missing refresh token or Gist ID.")
                   return
@@ -241,23 +297,19 @@ jobs:
                   if re.search(r"\b(ferry|train|rail|eurostar|renfe)\b", text, re.I) and not re.search(r"\b(flight|boarding pass|gate)\b", text, re.I):
                       continue
 
-                  fn_match = re.search(r"\b([A-Z]{2})\s?(\d{1,4})\b", text)
-                  iata_tokens = [c for c in re.findall(r"\b[A-Z]{3}\b", text) if c in AIRPORT_COORDS]
+                  flight_no = extract_flight_number(text)
+                  orig, dest = extract_route_pair(text, airport_coords)
                   date_match = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
 
-                  if fn_match and len(iata_tokens) >= 2:
-                      flight_no = f"{fn_match.group(1)}{fn_match.group(2)}"
-                      orig, dest = iata_tokens[0], iata_tokens[1]
-                      if orig == dest:
-                          continue
+                  if flight_no and orig and dest:
                       flight_date = date_match.group(1) if date_match else today_str
                       dedup_key = f"{flight_date}|{flight_no}|{orig}|{dest}"
                       if dedup_key in seen_keys:
                           continue
                       seen_keys.add(dedup_key)
 
-                      o_lat, o_lon, o_city = AIRPORT_COORDS[orig]
-                      d_lat, d_lon, d_city = AIRPORT_COORDS[dest]
+                      o_lat, o_lon, o_city = airport_coords[orig]
+                      d_lat, d_lon, d_city = airport_coords[dest]
                       dist = haversine_miles(o_lat, o_lon, d_lat, d_lon)
 
                       merged_flights.insert(0, {
@@ -289,7 +341,9 @@ jobs:
                   patch_gist_state(gist_id, gh_pat, original_count, merged_flights, next_epoch)
               print(f"[{label_name}] Cutoff={cutoff_epoch}; msgs={len(messages)}; added={added}; total={len(merged_flights)}; next_epoch={next_epoch}.")
 
+          airport_coords = load_airport_coords()
+          print(f"Loaded {len(airport_coords)} airports dynamically from OurAirports.")
           gh_pat = os.environ["GH_PAT"]
-          sync_account("Dmitriy", os.environ.get("GMAIL_REFRESH_TOKEN", ""), os.environ.get("GIST_ID", ""), gh_pat)
-          sync_account("Brittany", os.environ.get("GMAIL_REFRESH_TOKEN_BRITTANY", ""), os.environ.get("GIST_ID_BRITTANY", ""), gh_pat)
+          sync_account("Dmitriy", os.environ.get("GMAIL_REFRESH_TOKEN", ""), os.environ.get("GIST_ID", ""), gh_pat, airport_coords)
+          sync_account("Brittany", os.environ.get("GMAIL_REFRESH_TOKEN_BRITTANY", ""), os.environ.get("GIST_ID_BRITTANY", ""), gh_pat, airport_coords)
           EOF
