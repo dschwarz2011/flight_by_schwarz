@@ -971,25 +971,37 @@
       return `${formatted} · ${count} flight${count > 1 ? 's' : ''}`;
     }
 
-    function getAirlineBadgeFallback(clean) {
+    function getAirlineColorBadge(clean) {
       let hash = 0;
       for (let i = 0; i < clean.length; i++) hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
       const hue = hash % 360;
       const label = clean.slice(0, 2) || '✈';
-      return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-extrabold shrink-0" style="background:hsl(${hue}, 65%, 45%);color:#FFF">${escapeHtml(label)}</span>`;
+      return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-extrabold shrink-0" style="background:hsl(${hue}, 68%, 46%);color:#FFF">${escapeHtml(label)}</span>`;
+    }
+
+    function handleAirlineLogoError(imgEl, clean) {
+      const stage = parseInt(imgEl.dataset.logoStage || '0', 10);
+      if (stage === 0 && /^[A-Z]{2}$/.test(clean)) {
+        imgEl.dataset.logoStage = '1';
+        imgEl.src = `https://airlabs.co/img/airline/m/${clean}.png`;
+        return;
+      }
+      if (imgEl.parentElement) {
+        imgEl.parentElement.outerHTML = getAirlineColorBadge(clean);
+      }
     }
 
     function getAirlineBadge(code) {
       const clean = (code || '').toString().trim().toUpperCase();
       if (!/^[A-Z]{2}$/.test(clean)) {
-        return getAirlineBadgeFallback(clean);
+        return getAirlineColorBadge(clean);
       }
-      const logoUrl = `https://pics.avs.io/64/64/${clean}.png`;
+      const primaryUrl = `https://pics.avs.io/64/64/${clean}.png`;
       return `
-        <span class="relative inline-flex items-center justify-center w-5 h-5 rounded-md bg-white overflow-hidden shrink-0">
-          <img src="${logoUrl}" alt="${escapeHtml(clean)}" loading="lazy"
-            class="w-full h-full object-contain"
-            onerror="this.parentElement.outerHTML = getAirlineBadgeFallback('${escapeHtml(clean)}');" />
+        <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-white overflow-hidden shrink-0 ring-1 ring-white/15">
+          <img src="${primaryUrl}" data-logo-stage="0" alt="${escapeHtml(clean)}" loading="lazy"
+            class="w-full h-full object-contain p-0.5"
+            onerror="handleAirlineLogoError(this, '${escapeHtml(clean)}')" />
         </span>
       `;
     }
