@@ -128,7 +128,7 @@
 
   <div class="relative w-full h-full flex justify-center bg-black overflow-hidden">
     <div id="globe-stage" class="relative w-full max-w-[480px] h-full bg-black overflow-hidden">
-      <div id="globe-container" class="w-full h-[56vh] cursor-grab active:cursor-grabbing flex items-center justify-center"></div>
+      <div id="globe-container" class="w-full h-[56vh] cursor-grab active:cursor-grabbing flex items-center justify-center transition-[height] duration-300 ease-out"></div>
 
       <button id="globe-toggle-btn" onclick="toggleSheetCollapse()" title="Toggle Full Globe View"
         class="absolute top-12 right-4 z-10 w-11 h-11 rounded-2xl bg-[#18181C]/90 backdrop-blur-md border border-white/10 flex items-center justify-center text-white shadow-lg active:scale-95 transition">
@@ -682,6 +682,7 @@
 
         if (addedCount > 0) {
           updateGlobeRoutes();
+        resizeGlobeToAvailableSpace();
           renderFlightsList();
           renderProfileOverview();
         }
@@ -1156,31 +1157,75 @@
 
     const sheet = document.getElementById('bottom-sheet');
     const dragZone = document.getElementById('sheet-drag-zone');
+    const globeEl = document.getElementById('globe-container');
     let startY = 0, startH = 0, isDragging = false;
 
-    dragZone.addEventListener('touchstart', e => {
+    function resizeGlobeToAvailableSpace(sheetHeightPx) {
+      if (!globeEl) return;
+      const vh = window.innerHeight || 800;
+      const currentSheetH = typeof sheetHeightPx === 'number'
+        ? sheetHeightPx
+        : sheet.getBoundingClientRect().height;
+      const availableTopH = Math.max(220, Math.min(vh, vh - currentSheetH + 24));
+      globeEl.style.height = `${Math.round(availableTopH)}px`;
+
+      if (globeInstance && typeof globeInstance.width === 'function' && typeof globeInstance.height === 'function') {
+        const w = Math.min(window.innerWidth, 480);
+        globeInstance.width(w).height(Math.round(availableTopH));
+      }
+    }
+
+    function beginSheetDrag(clientY) {
       isDragging = true;
       sheet.classList.add('dragging');
-      startY = e.touches[0].clientY;
+      if (globeEl) globeEl.style.transition = 'none';
+      startY = clientY;
       startH = sheet.getBoundingClientRect().height;
-    }, { passive: true });
+    }
 
-    window.addEventListener('touchmove', e => {
+    function moveSheetDrag(clientY) {
       if (!isDragging) return;
-      const dy = startY - e.touches[0].clientY;
+      const dy = startY - clientY;
       const newH = Math.max(116, Math.min(window.innerHeight * 0.92, startH + dy));
       sheet.style.height = `${newH}px`;
-    }, { passive: true });
+      resizeGlobeToAvailableSpace(newH);
+    }
 
-    window.addEventListener('touchend', () => {
+    function endSheetDrag() {
       if (!isDragging) return;
       isDragging = false;
       sheet.classList.remove('dragging');
+      if (globeEl) globeEl.style.transition = '';
       const h = sheet.getBoundingClientRect().height;
       sheet.style.height = '';
       if (h < window.innerHeight * 0.34) setSheetMode('collapsed');
       else if (h > window.innerHeight * 0.78) setSheetMode('expanded');
       else setSheetMode('default');
+    }
+
+    dragZone.addEventListener('touchstart', e => {
+      if (e.touches && e.touches.length) beginSheetDrag(e.touches[0].clientY);
+    }, { passive: true });
+
+    dragZone.addEventListener('mousedown', e => {
+      if (e.button === 0) beginSheetDrag(e.clientY);
+    });
+
+    window.addEventListener('touchmove', e => {
+      if (isDragging && e.touches && e.touches.length) {
+        moveSheetDrag(e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    window.addEventListener('mousemove', e => {
+      if (isDragging) moveSheetDrag(e.clientY);
+    });
+
+    window.addEventListener('touchend', endSheetDrag);
+    window.addEventListener('mouseup', endSheetDrag);
+
+    window.addEventListener('resize', () => {
+      resizeGlobeToAvailableSpace();
     });
 
     function setSheetMode(mode) {
@@ -1195,6 +1240,10 @@
       } else {
         pill.classList.add('hidden');
       }
+      requestAnimationFrame(() => {
+        resizeGlobeToAvailableSpace();
+        setTimeout(() => resizeGlobeToAvailableSpace(), 350);
+      });
     }
 
     function toggleSheetCollapse() {
