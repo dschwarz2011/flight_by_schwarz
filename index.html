@@ -662,10 +662,38 @@
       return tokens[0];
     }
 
+    function selectOpenFlightsCandidate(idx) {
+      const list = window._openFlightsCandidates || [];
+      const candidate = list[idx];
+      const form = document.getElementById('manual-flight-form');
+      if (!candidate || !form) return;
+
+      if (form.elements.orig) form.elements.orig.value = candidate.orig;
+      if (form.elements.dest) form.elements.dest.value = candidate.dest;
+      const mappedAircraft = formatEquipLabel(candidate.equip);
+      if (mappedAircraft && form.elements.aircraft) {
+        form.elements.aircraft.value = mappedAircraft;
+      }
+
+      const statusEl = document.getElementById('openflights-lookup-status');
+      if (statusEl) {
+        statusEl.textContent =
+          `Selected ${candidate.airline} ${candidate.orig} → ${candidate.dest}` +
+          (mappedAircraft ? ` · ${mappedAircraft}` : '') +
+          ` · Review & click Add.`;
+      }
+    }
+
     async function lookupOpenFlightsRoute() {
       const form = document.getElementById('manual-flight-form');
       const statusEl = document.getElementById('openflights-lookup-status');
+      const resultsEl = document.getElementById('openflights-lookup-results');
       if (!form || !statusEl) return;
+
+      if (resultsEl) {
+        resultsEl.innerHTML = '';
+        resultsEl.classList.add('hidden');
+      }
 
       if (!openFlightsRoutesLoaded || !openFlightsPlanesLoaded) {
         statusEl.textContent = 'Loading OpenFlights routes & aircraft directory...';
@@ -690,44 +718,93 @@
           for (const r of list) {
             if (r.orig === origInput && r.dest === destInput) {
               matches.push(r);
-              if (matches.length >= 12) break;
+              if (matches.length >= 25) break;
             }
           }
-          if (matches.length >= 12) break;
+          if (matches.length >= 25) break;
         }
       }
-      if (!matches.length && carrier && !origInput) {
+      if (!matches.length && carrier) {
+        const carrierRoutes = [];
         for (const [k, list] of openFlightsRouteIndex.entries()) {
           if (k.startsWith(carrier + '|')) {
-            matches.push(...list);
-            if (matches.length >= 12) break;
+            carrierRoutes.push(...list);
+            if (carrierRoutes.length >= 60) break;
           }
         }
+        matches = destInput ? carrierRoutes.filter(r => r.dest === destInput) : carrierRoutes;
       }
 
       if (!matches.length) {
-        statusEl.textContent = `No OpenFlights route match found for ${carrier || ''} ${origInput || ''} → ${destInput || ''}. You can still save manually.`;
+        statusEl.textContent = `No OpenFlights route match found for ${carrier || ''} ${origInput || ''} → ${destInput || ''}. Fill fields manually and click Add.`;
         return;
       }
 
-      const best = matches.find(r => (!destInput || r.dest === destInput)) || matches[0];
-      if (!destInput && best.dest && form.elements.dest) {
-        form.elements.dest.value = best.dest;
+      // Deduplicate by airline|orig|dest while preserving order
+      const uniqueMap = new Map();
+      for (const r of matches) {
+        const key = `${r.airline}|${r.orig}|${r.dest}`;
+        if (!uniqueMap.has(key)) uniqueMap.set(key, r);
       }
+      let candidates = Array.from(uniqueMap.values());
+
+      // Prioritize routes touching DEN/HOU (especially DEN -> HOU) when carrier has many routes
+      const houCodes = new Set(['IAH', 'HOU']);
+      candidates.sort((a, b) => {
+        const score = (x) => {
+          let s = 0;
+          if (x.orig === 'DEN' && houCodes.has(x.dest)) s += 100;
+          else if (houCodes.has(x.orig) && x.dest === 'DEN') s += 90;
+          else if (x.orig === 'DEN' || x.dest === 'DEN') s += 40;
+          else if (houCodes.has(x.orig) || houCodes.has(x.dest)) s += 30;
+          return s;
+        };
+        return score(b) - score(a);
+      });
+
+      const topCandidates = candidates.slice(0, 12);
+      window._openFlightsCandidates = topCandidates;
+
+      const best = topCandidates[0];
       if (!origInput && best.orig && form.elements.orig) {
         form.elements.orig.value = best.orig;
+      }
+      if (!destInput && best.dest && form.elements.dest) {
+        form.elements.dest.value = best.dest;
       }
       const mappedAircraft = formatEquipLabel(best.equip);
       if (mappedAircraft && form.elements.aircraft) {
         form.elements.aircraft.value = mappedAircraft;
       }
 
-      const destList = Array.from(new Set(matches.map(r => r.dest))).slice(0, 6).join(', ');
       statusEl.textContent =
-        `OpenFlights match: ${best.airline} ${best.orig} → ${best.dest}` +
-        (mappedAircraft ? ` · ${mappedAircraft}` : '') +
-        (destList ? ` · Known dests from ${best.orig}: ${destList}` : '');
+        `Found ${candidates.length} OpenFlights route${candidates.length === 1 ? '' : 's'} — tap a match below to select it (top match pre-filled):`;
+
+      if (resultsEl) {
+        resultsEl.classList.remove('hidden');
+        resultsEl.innerHTML = topCandidates.map((c, idx) => {
+          const acLabel = formatEquipLabel(c.equip);
+          const oCity = AIRPORTS[c.orig]?.city || c.orig;
+          const dCity = AIRPORTS[c.dest]?.city || c.dest;
+          const isSelected = idx === 0;
+          return `
+            <button type="button" onclick="selectOpenFlightsCandidate(${idx})"
+              class="w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition ${
+                isSelected
+                  ? 'bg-periwinkle/20 border border-periwinkle/40 text-white'
+                  : 'bg-[#141418] hover:bg-[#1E1E25] border border-white/[0.06] text-white/85'
+              }">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(c.airline)} · ${escapeHtml(c.orig)} → ${escapeHtml(c.dest)}</div>
+                <div class="text-[10px] text-white/50 truncate">${escapeHtml(oCity)} → ${escapeHtml(dCity)}${acLabel ? ' · ' + escapeHtml(acLabel) : ''}</div>
+              </div>
+              <span class="text-[10px] font-bold text-periwinkle shrink-0">Select</span>
+            </button>
+          `;
+        }).join('');
+      }
     }
+
     const STORAGE_KEY = 'flight_by_schwarz_clean_v1';
     const GIST_CFG_KEY = 'flight_by_schwarz_gist_cfg_v1';
     const GIST_FILENAME = 'flight-by-schwarz-db.json';
@@ -2743,12 +2820,21 @@
     function openManualFlightForm(prefillCode = '', preset = {}) {
       loadOpenFlightsRoutes();
       loadOpenFlightsPlanes();
+      const flightVal = prefillCode || (preset.airline ? preset.airline : '');
+      const dateVal = preset.date || '';
+      const origVal = preset.orig || '';
+      const destVal = preset.dest || '';
+      const depVal = preset.depTime || '';
+      const arrVal = preset.arrTime || '';
+      const aircraftVal = preset.aircraft || '';
+      const seatVal = preset.seat || '';
+
       openModal(`
         <form id="manual-flight-form" onsubmit="submitManualFlight(event)" class="space-y-3.5">
           <div class="flex items-center justify-between">
             <div>
               <h2 class="text-lg font-bold text-white">Add Flight</h2>
-              <p class="text-[11px] text-white/50">Free OpenFlights route & equipment lookup (no API key)</p>
+              <p class="text-[11px] text-white/50">Enter Flight # & Date and tap Lookup Route, or fill fields manually</p>
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="lookupOpenFlightsRoute()"
@@ -2759,18 +2845,19 @@
             </div>
           </div>
           <div id="openflights-lookup-status" class="text-[11px] text-white/55 bg-[#18181D] px-3 py-2 rounded-xl border border-white/[0.06]">
-            Enter airline/flight # + origin (or origin + destination) and tap <strong>Lookup Route</strong> to fill destination & typical aircraft.
+            Enter a flight number (like <strong>WN1651</strong>) and date, then tap <strong>Lookup Route</strong>—or fill everything in manually and click <strong>Add</strong>.
           </div>
+          <div id="openflights-lookup-results" class="hidden max-h-36 overflow-y-auto no-scrollbar space-y-1.5"></div>
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="text-[11px] text-white/50">Flight Number</label>
-              <input name="flightNo" required value="${prefillCode || (preset.airline ? preset.airline + '101' : 'UA1240')}"
+              <input name="flightNo" required value="${escapeHtml(flightVal)}" placeholder="e.g. WN1651 or UA1240"
                 class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
             </div>
             <div>
               <label class="text-[11px] text-white/50">Date</label>
-              <input name="date" type="date" required value="2026-12-28"
+              <input name="date" type="date" required value="${escapeHtml(dateVal)}"
                 class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
             </div>
           </div>
@@ -2778,12 +2865,12 @@
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="text-[11px] text-white/50">Origin IATA</label>
-              <input name="orig" required maxlength="3" value="${preset.orig || 'IAH'}"
+              <input name="orig" required maxlength="3" value="${escapeHtml(origVal)}" placeholder="e.g. ABQ"
                 class="w-full mt-1 bg-[#1C1C22] text-white text-sm uppercase px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
             </div>
             <div>
               <label class="text-[11px] text-white/50">Destination IATA</label>
-              <input name="dest" required maxlength="3" value="${preset.dest || 'DEN'}"
+              <input name="dest" required maxlength="3" value="${escapeHtml(destVal)}" placeholder="e.g. BWI"
                 class="w-full mt-1 bg-[#1C1C22] text-white text-sm uppercase px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
             </div>
           </div>
@@ -2791,12 +2878,12 @@
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="text-[11px] text-white/50">Departure Time</label>
-              <input name="depTime" value="9:00 AM"
+              <input name="depTime" value="${escapeHtml(depVal)}" placeholder="e.g. 9:00 AM"
                 class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
             </div>
             <div>
               <label class="text-[11px] text-white/50">Arrival Time</label>
-              <input name="arrTime" value="11:15 AM"
+              <input name="arrTime" value="${escapeHtml(arrVal)}" placeholder="e.g. 11:15 AM"
                 class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
             </div>
           </div>
@@ -2814,7 +2901,7 @@
             </div>
             <div>
               <label class="text-[11px] text-white/50">Seat</label>
-              <input name="seat" placeholder="e.g. 2A or 14F"
+              <input name="seat" value="${escapeHtml(seatVal)}" placeholder="e.g. 2A or 14F"
                 class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
             </div>
           </div>
@@ -2822,7 +2909,7 @@
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="text-[11px] text-white/50">Aircraft</label>
-              <input name="aircraft" value="Boeing 737 MAX 8"
+              <input name="aircraft" value="${escapeHtml(aircraftVal)}" placeholder="e.g. Boeing 737-700"
                 class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
             </div>
             <div>
@@ -2834,7 +2921,7 @@
             </div>
           </div>
 
-          <button type="submit" class="w-full py-3 rounded-2xl bg-periwinkle font-bold text-sm text-white">Save to Flight by Schwarz</button>
+          <button type="submit" class="w-full py-3 rounded-2xl bg-periwinkle font-bold text-sm text-white">Add</button>
         </form>
       `);
     }
@@ -2861,13 +2948,13 @@
         flightNo,
         orig,
         dest,
-        depTime: fd.get('depTime'),
-        arrTime: fd.get('arrTime'),
+        depTime: (fd.get('depTime') || '').toString().trim() || '10:00 AM',
+        arrTime: (fd.get('arrTime') || '').toString().trim() || '1:00 PM',
         dayOffset: 0,
-        status: fd.get('status'),
+        status: fd.get('status') || (fd.get('date') > new Date().toISOString().slice(0, 10) ? 'Active' : 'Finished'),
         statusLabel: 'On time',
         cabinClass: fd.get('cabinClass') || 'Economy',
-        aircraft: fd.get('aircraft'),
+        aircraft: (fd.get('aircraft') || '').toString().trim(),
         seat: (fd.get('seat') || '').toString().trim(),
         pnr: '',
         distanceMi: dist,
