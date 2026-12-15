@@ -239,8 +239,8 @@ jobs:
               creds.refresh(Request())
               return build("gmail", "v1", credentials=creds, cache_discovery=False)
 
-          def extract_text(payload):
-              parts_text = []
+          def extract_text(payload, subject=""):
+              parts_text = [subject.strip()] if subject and subject.strip() else []
               def walk(part):
                   mime = part.get("mimeType", "")
                   data = part.get("body", {}).get("data")
@@ -350,7 +350,9 @@ jobs:
                       max_msg_epoch = msg_epoch
 
                   payload = msg.get("payload") or {}
-                  text = extract_text(payload)
+                  headers = payload.get("headers") or []
+                  subject = next((h.get("value", "") for h in headers if h.get("name", "").lower() == "subject"), "")
+                  text = extract_text(payload, subject)
                   if re.search(r"\b(ferry|train|rail|eurostar|renfe)\b", text, re.I) and not re.search(r"\b(flight|boarding pass|gate)\b", text, re.I):
                       continue
 
