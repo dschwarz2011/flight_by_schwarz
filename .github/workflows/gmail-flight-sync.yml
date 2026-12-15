@@ -17,9 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -166,7 +163,6 @@ jobs:
               return existing, last_synced_epoch
 
           def patch_gist_state(gist_id, gh_pat, original_count, all_flights, new_epoch):
-              # Guardrail: never write a smaller flights list than what we read from the Gist
               if len(all_flights) < original_count:
                   raise RuntimeError(
                       f"Refusing to patch Gist {gist_id}: merged count ({len(all_flights)}) < existing ({original_count})."
