@@ -54,7 +54,7 @@ jobs:
           from googleapiclient.discovery import build
 
           GIST_FILENAME = "flight-by-schwarz-db.json"
-          DEFAULT_THREE_DAYS_AGO_EPOCH = 1797094380  # 2026-12-12 10:53:00 CST
+          DEFAULT_THREE_DAYS_AGO_EPOCH = 1797094380
           OURAIRPORTS_CSV_URL = "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv"
           OPENFLIGHTS_AIRLINES_URL = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat"
 
@@ -62,6 +62,7 @@ jobs:
               "USD", "EUR", "GBP", "CAD", "AUD", "CHF", "JPY", "MXN",
               "PDF", "XML", "CSV", "ZIP", "PNG", "JPG", "HTML", "HTTP",
               "UTC", "GMT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT", "CET", "CEST",
+              "GST", "HST", "QST", "VAT", "TAX",
           }
 
           MONTH_MAP = {
@@ -92,7 +93,7 @@ jobs:
               for row in reader:
                   iata = (row.get("iata_code") or "").strip().upper()
                   ftype = (row.get("type") or "").strip()
-                  if len(iata) != 3 or not iata.isalpha() or ftype == "closed":
+                  if len(iata) != 3 or not iata.isalpha() or ftype in ("closed", "heliport", "balloonport", "seaplane_base"):
                       continue
                   try:
                       lat = float(row["latitude_deg"])
@@ -114,9 +115,8 @@ jobs:
               with urllib.request.urlopen(req, timeout=25) as resp:
                   raw = resp.read().decode("utf-8", errors="ignore")
 
-              # OpenFlights airlines.dat columns:
-              # [0] Airline ID, [1] Name, [2] Alias, [3] IATA, [4] ICAO, [5] Callsign, [6] Country, [7] Active
               name_to_iata = {}
+              iata_to_names = {}
               reader = csv.reader(io.StringIO(raw))
               for row in reader:
                   if len(row) < 4:
@@ -125,20 +125,23 @@ jobs:
                   if len(iata) != 2 or not iata.isalpha():
                       continue
                   active = (row[7] or "").strip().upper() if len(row) > 7 else "Y"
+                  iata_to_names.setdefault(iata, set())
                   for candidate in (row[1], row[2]):
                       clean_name = re.sub(r"\s+", " ", (candidate or "").strip().lower())
                       if not clean_name or clean_name in ("\\n", "n/a", "none") or len(clean_name) < 4:
                           continue
+                      iata_to_names[iata].add(clean_name)
                       if active == "Y" or clean_name not in name_to_iata:
                           name_to_iata[clean_name] = iata
                       short_name = re.sub(r"\b(airlines?|airways?|air|aviation|group)\b", "", clean_name)
                       short_name = re.sub(r"\s+", " ", short_name).strip()
                       if len(short_name) >= 5 and (active == "Y" or short_name not in name_to_iata):
                           name_to_iata[short_name] = iata
+                          iata_to_names[iata].add(short_name)
 
               if not name_to_iata:
                   raise RuntimeError("Dynamic airline load returned empty airline map; aborting sync.")
-              return name_to_iata
+              return name_to_iata, iata_to_names
 
           def haversine_miles(lat1, lon1, lat2, lon2):
               r = 3958.8
@@ -148,19 +151,29 @@ jobs:
               a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
               return round(r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)))
 
-          def extract_flight_number(text, airline_codes):
+          def has_confirmation_code(text):
+              patterns = (
+                  r"\b(?:confirmation\s*(?:code|number|no|#)?|record\s*locator|pnr|booking\s*(?:ref(?:erence)?|code)|itinerary\s*#?)\s*[:#\-]?\s*[A-Z0-9]{5,8}\b",
+                  r"\b[A-Z0-9]{6}\b(?=.{0,45}\b(?:confirmation|record locator|pnr|booking)\b)",
+              )
+              return any(re.search(p, text, re.I) for p in patterns)
+
+          def extract_flight_number(text, airline_codes, iata_to_names):
               labeled = re.search(r"\b(?:flight|flt)\s*[:#\-]?\s*([A-Z0-9]{2})\s?(\d{1,4})\b", text, re.I)
               if labeled:
                   return f"{labeled.group(1).upper()}{labeled.group(2)}"
 
               for match in re.finditer(r"\b([A-Z]{2})\s?(\d{1,4})\b", text):
-                  carrier, num = match.group(1), match.group(2)
-                  start_ctx = text[max(0, match.start() - 4):match.start()].upper()
-                  if any(tok in start_ctx for tok in ("USD", "EUR", "GBP", "CAD", "AUD")):
+                  carrier, num = match.group(1).upper(), match.group(2)
+                  start_ctx = text[max(0, match.start() - 16):match.start()].upper()
+                  end_ctx = text[match.end():min(len(text), match.end() + 24)].upper()
+                  ctx = f"{start_ctx} {end_ctx}"
+                  if any(tok in ctx for tok in ("USD", "EUR", "GBP", "CAD", "AUD", "TAX", "GST", "HST", "FEE", "TOTAL")):
                       continue
                   if f"{carrier}{num}" in NON_FLIGHT_PREFIXES:
                       continue
-                  return f"{carrier}{num}"
+                  if re.search(r"\b(?:FLIGHT|FLT|DEPART|ARRIV|GATE|TERMINAL|BOARDING)\b", ctx) or carrier in iata_to_names:
+                      return f"{carrier}{num}"
 
               bare_num = re.search(r"\b(?:flight|flt)\s*#?\s*[:#\-]?\s*(\d{1,4})\b", text, re.I)
               if bare_num:
@@ -173,7 +186,7 @@ jobs:
 
           def extract_route_pair(text, airport_coords):
               route_patterns = (
-                  r"\b([A-Z]{3})\s*(?:->|→|–|—|-|/|to)\s*([A-Z]{3})\b",
+                  r"\b([A-Z]{3})\s*(?:->|→|–|—|to)\s*([A-Z]{3})\b",
                   r"\bfrom\s+([A-Z]{3})\s+to\s+([A-Z]{3})\b",
               )
               for pat in route_patterns:
@@ -184,29 +197,17 @@ jobs:
                               return o, d
 
               dep_codes = [
-                  c for m in re.finditer(r"\bdeparts?\b.{0,40}\b([A-Z]{3})\b", text, re.I)
+                  c for m in re.finditer(r"\b(?:departs?|departing\s+from|origin)\b.{0,30}\b([A-Z]{3})\b", text, re.I)
                   for c in [m.group(1).upper()]
                   if c in airport_coords and c not in NON_FLIGHT_PREFIXES
               ]
               arr_codes = [
-                  c for m in re.finditer(r"\barrives?\b.{0,40}\b([A-Z]{3})\b", text, re.I)
+                  c for m in re.finditer(r"\b(?:arrives?|arriving\s+(?:at|in)|destination)\b.{0,30}\b([A-Z]{3})\b", text, re.I)
                   for c in [m.group(1).upper()]
                   if c in airport_coords and c not in NON_FLIGHT_PREFIXES
               ]
               if dep_codes and arr_codes and dep_codes[0] != arr_codes[0]:
                   return dep_codes[0], arr_codes[0]
-
-              flight_windows = [
-                  m.group(0)
-                  for m in re.finditer(r".{0,140}\b(?:flight|depart|arrives?|boarding|gate|terminal)\b.{0,140}", text, re.I)
-              ]
-              for win in flight_windows:
-                  codes = [
-                      c for c in re.findall(r"\b[A-Z]{3}\b", win)
-                      if c in airport_coords and c not in NON_FLIGHT_PREFIXES
-                  ]
-                  if len(codes) >= 2 and codes[0] != codes[1]:
-                      return codes[0], codes[1]
 
               return None, None
 
@@ -215,20 +216,45 @@ jobs:
               if iso_match:
                   return iso_match.group(1)
 
-              named_match = re.search(
+              named_with_day = re.search(
                   r"\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(20\d{2})\b",
                   text,
                   re.I,
               )
-              if named_match:
-                  month = MONTH_MAP.get(named_match.group(1).lower())
+              if named_with_day:
+                  month = MONTH_MAP.get(named_with_day.group(1).lower())
                   if month:
-                      day = int(named_match.group(2))
-                      year = int(named_match.group(3))
+                      day = int(named_with_day.group(2))
+                      year = int(named_with_day.group(3))
                       try:
                           return dt.date(year, month, day).isoformat()
                       except ValueError:
                           pass
+
+              named_plain = re.search(
+                  r"\b([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(20\d{2})\b",
+                  text,
+                  re.I,
+              )
+              if named_plain:
+                  month = MONTH_MAP.get(named_plain.group(1).lower())
+                  if month:
+                      day = int(named_plain.group(2))
+                      year = int(named_plain.group(3))
+                      try:
+                          return dt.date(year, month, day).isoformat()
+                      except ValueError:
+                          pass
+
+              slash_match = re.search(r"\b(\d{1,2})/(\d{1,2})/(20\d{2})\b", text)
+              if slash_match:
+                  month = int(slash_match.group(1))
+                  day = int(slash_match.group(2))
+                  year = int(slash_match.group(3))
+                  try:
+                      return dt.date(year, month, day).isoformat()
+                  except ValueError:
+                      pass
 
               return fallback_str
 
@@ -316,7 +342,7 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as resp:
                   resp.read()
 
-          def sync_account(label_name, refresh_token, gist_id, gh_pat, airport_coords, airline_codes, sync_label):
+          def sync_account(label_name, refresh_token, gist_id, gh_pat, airport_coords, airline_codes, iata_to_names, sync_label):
               if not refresh_token or not gist_id:
                   print(f"[{label_name}] Skipped: missing refresh token or Gist ID.")
                   return
@@ -344,6 +370,7 @@ jobs:
 
               today_str = dt.date.today().isoformat()
               added = 0
+              skipped_no_conf = 0
               max_msg_epoch = cutoff_epoch
               merged_flights = list(existing_flights)
 
@@ -361,7 +388,11 @@ jobs:
                   if re.search(r"\b(ferry|train|rail|eurostar|renfe)\b", text, re.I) and not re.search(r"\b(flight|boarding pass|gate)\b", text, re.I):
                       continue
 
-                  flight_no = extract_flight_number(text, airline_codes)
+                  if not has_confirmation_code(text):
+                      skipped_no_conf += 1
+                      continue
+
+                  flight_no = extract_flight_number(text, airline_codes, iata_to_names)
                   orig, dest = extract_route_pair(text, airport_coords)
                   flight_date = extract_flight_date(text, today_str)
 
@@ -402,16 +433,19 @@ jobs:
               next_epoch = max(max_msg_epoch, run_start_epoch)
               if added > 0 or last_synced_epoch is None:
                   patch_gist_state(gist_id, gh_pat, original_count, merged_flights, next_epoch)
-              print(f"[{label_name}] Cutoff={cutoff_epoch}; msgs={len(messages)}; added={added}; total={len(merged_flights)}; next_epoch={next_epoch}.")
+              print(
+                  f"[{label_name}] Cutoff={cutoff_epoch}; msgs={len(messages)}; "
+                  f"skipped_no_conf={skipped_no_conf}; added={added}; total={len(merged_flights)}; next_epoch={next_epoch}."
+              )
 
           airport_coords = load_airport_coords()
-          airline_codes = load_airline_codes()
+          airline_codes, iata_to_names = load_airline_codes()
           sync_label = os.environ.get("GMAIL_SYNC_LABEL", "FlightSync").strip() or "FlightSync"
           print(
               f"Loaded {len(airport_coords)} airports and {len(airline_codes)} airline codes; "
               f"querying label:{sync_label}."
           )
           gh_pat = os.environ["GH_PAT"]
-          sync_account("Dmitriy", os.environ.get("GMAIL_REFRESH_TOKEN", ""), os.environ.get("GIST_ID", ""), gh_pat, airport_coords, airline_codes, sync_label)
-          sync_account("Brittany", os.environ.get("GMAIL_REFRESH_TOKEN_BRITTANY", ""), os.environ.get("GIST_ID_BRITTANY", ""), gh_pat, airport_coords, airline_codes, sync_label)
+          sync_account("Dmitriy", os.environ.get("GMAIL_REFRESH_TOKEN", ""), os.environ.get("GIST_ID", ""), gh_pat, airport_coords, airline_codes, iata_to_names, sync_label)
+          sync_account("Brittany", os.environ.get("GMAIL_REFRESH_TOKEN_BRITTANY", ""), os.environ.get("GIST_ID_BRITTANY", ""), gh_pat, airport_coords, airline_codes, iata_to_names, sync_label)
           EOF
