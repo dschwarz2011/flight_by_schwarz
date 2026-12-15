@@ -651,7 +651,12 @@
           if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
 
           const iso2 = idxCountry >= 0 ? (cols[idxCountry] || '').trim().toUpperCase() : '';
-          const countryName = (regionNames && iso2.length === 2 ? regionNames.of(iso2) : null) || iso2 || 'International';
+          let countryName = iso2 || 'International';
+          if (regionNames && iso2.length === 2) {
+            try {
+              countryName = regionNames.of(iso2) || countryName;
+            } catch (_) {}
+          }
           const city = (idxMuni >= 0 ? cols[idxMuni] : '') || (idxName >= 0 ? cols[idxName] : '') || iata;
           const name = (idxName >= 0 ? cols[idxName] : '') || `${city} Airport`;
 
