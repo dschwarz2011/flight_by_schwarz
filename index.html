@@ -144,6 +144,9 @@
         <span class="w-2 h-2 rounded-full bg-periwinkle animate-pulse"></span>
         <span id="globe-summary-text">Flight by Schwarz · Tap to open</span>
       </div>
+
+      <div id="globe-year-bar"
+        class="absolute top-24 left-4 right-4 z-10 flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto"></div>
     </div>
 
     <div id="bottom-sheet">
@@ -580,6 +583,7 @@
     let currentTab = 'flights';
     let flightSegment = 'finished';
     let selectedFlightsYear = 'ALL';
+    let selectedGlobeYear = 'ALL';
     let selectedStatsYear = 'ALL';
     let statsChartGranularity = 'year';
     let globeInstance = null;
@@ -1095,14 +1099,45 @@
       }
     }
 
+    function renderGlobeYearBar() {
+      const bar = document.getElementById('globe-year-bar');
+      if (!bar) return;
+      const years = Array.from(new Set(flights.map(getFlightYear))).sort((a, b) => b.localeCompare(a));
+      if (selectedGlobeYear !== 'ALL' && !years.includes(selectedGlobeYear)) {
+        selectedGlobeYear = 'ALL';
+      }
+      const options = ['ALL', ...years];
+      bar.innerHTML = options.map(y => {
+        const active = selectedGlobeYear === y;
+        const label = y === 'ALL' ? 'All' : y;
+        return `<button onclick="selectGlobeYear('${y}')"
+          class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 backdrop-blur-md transition ${
+            active
+              ? 'bg-periwinkle text-white shadow-md ring-1 ring-white/30'
+              : 'bg-[#18181C]/85 text-white/75 border border-white/10 hover:text-white'
+          }">${label}</button>`;
+      }).join('');
+    }
+
+    function selectGlobeYear(y) {
+      selectedGlobeYear = y;
+      renderGlobeYearBar();
+      updateGlobeRoutes();
+    }
+
     function updateGlobeRoutes() {
+      renderGlobeYearBar();
       if (!globeInstance) return;
       const arcs = [];
       const pointsMap = new Map();
 
+      const visibleFlights = selectedGlobeYear === 'ALL'
+        ? flights
+        : flights.filter(f => getFlightYear(f) === selectedGlobeYear);
+
       pointsMap.set('IAH', { lat: AIRPORTS.IAH.lat, lng: AIRPORTS.IAH.lon, name: 'IAH' });
 
-      flights.forEach(f => {
+      visibleFlights.forEach(f => {
         const o = AIRPORTS[f.orig];
         const d = AIRPORTS[f.dest];
         if (!o || !d) return;
@@ -1468,55 +1503,73 @@
       const body = document.getElementById('airport-scroll-body');
 
       const isIAH = code === 'IAH';
+      const securityUrl = isIAH
+        ? 'https://www.fly2houston.com/iah/security/'
+        : 'https://www.fly2houston.com/hou/security/';
+      const airportHubUrl = isIAH
+        ? 'https://www.fly2houston.com/iah/'
+        : 'https://www.fly2houston.com/hou/';
+      const faaStatusUrl = 'https://nasstatus.faa.gov/';
+
       const terminals = isIAH
         ? [
-            { name: 'Terminal A', airlines: 'Air Canada, American, Delta, JetBlue, Spirit', tsa: '11 min' },
-            { name: 'Terminal B', airlines: 'United Express Regional', tsa: '8 min' },
-            { name: 'Terminal C', airlines: 'United Airlines (Domestic)', tsa: '14 min' },
-            { name: 'Terminal D', airlines: 'Air France, British Airways, KLM, Lufthansa, Emirates', tsa: '12 min' },
-            { name: 'Terminal E', airlines: 'United International & Polaris Lounge', tsa: '15 min' }
+            { name: 'Terminal A', airlines: 'Air Canada, American, Delta, JetBlue, Spirit' },
+            { name: 'Terminal B', airlines: 'United Express Regional' },
+            { name: 'Terminal C', airlines: 'United Airlines (Domestic)' },
+            { name: 'Terminal D', airlines: 'Air France, British Airways, KLM, Lufthansa, Emirates' },
+            { name: 'Terminal E', airlines: 'United International & Polaris Lounge' }
           ]
         : [
-            { name: 'Main Concourse', airlines: 'Southwest Airlines, Delta, American, Allegiant', tsa: '9 min' }
+            { name: 'Main Concourse', airlines: 'Southwest Airlines, Delta, American, Allegiant' }
           ];
 
       const airportFlights = flights.filter(f => f.orig === code || f.dest === code);
 
       body.innerHTML = `
         <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-3">
-          <div class="flex items-start justify-between">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="text-xs font-bold text-periwinkle uppercase tracking-wider">${code} · LIVE HUB</div>
+              <div class="text-xs font-bold text-periwinkle uppercase tracking-wider">${code} · HOUSTON HUB</div>
               <div class="text-lg font-bold text-white mt-0.5">${info.name}</div>
             </div>
-            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">Normal Ops</span>
+            <a href="${airportHubUrl}" target="_blank" rel="noopener noreferrer"
+              class="px-2.5 py-1 rounded-full bg-periwinkle/20 text-[#9CA3FF] text-xs font-bold shrink-0">Airport Site →</a>
           </div>
-          <div class="grid grid-cols-3 gap-2 pt-1">
-            <div class="rounded-2xl bg-[#1C1C21] p-3">
-              <div class="text-[11px] text-white/50">Weather</div>
-              <div class="text-sm font-bold text-white mt-0.5">68°F · Clear</div>
-            </div>
-            <div class="rounded-2xl bg-[#1C1C21] p-3">
-              <div class="text-[11px] text-white/50">Avg Delay</div>
-              <div class="text-sm font-bold text-emerald-400 mt-0.5">4 mins</div>
-            </div>
-            <div class="rounded-2xl bg-[#1C1C21] p-3">
-              <div class="text-[11px] text-white/50">Your Logs</div>
-              <div class="text-sm font-bold text-white mt-0.5">${airportFlights.length} flights</div>
-            </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <a href="${securityUrl}" target="_blank" rel="noopener noreferrer"
+              class="rounded-2xl bg-[#1C1C21] hover:bg-[#24242B] p-3 transition block">
+              <div class="text-[11px] text-white/50">Security Wait Times</div>
+              <div class="text-xs font-bold text-emerald-400 mt-1">Open Fly2Houston →</div>
+            </a>
+            <a href="${faaStatusUrl}" target="_blank" rel="noopener noreferrer"
+              class="rounded-2xl bg-[#1C1C21] hover:bg-[#24242B] p-3 transition block">
+              <div class="text-[11px] text-white/50">Airspace & Delays</div>
+              <div class="text-xs font-bold text-periwinkle mt-1">Open FAA NAS →</div>
+            </a>
+          </div>
+
+          <div class="rounded-2xl bg-[#1C1C21] px-3.5 py-2.5 flex items-center justify-between text-xs">
+            <span class="text-white/55">Logged flights touching ${code}</span>
+            <span class="font-bold text-white">${airportFlights.length} flight${airportFlights.length === 1 ? '' : 's'}</span>
           </div>
         </div>
 
         <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-2.5">
-          <div class="text-sm font-bold text-white">Terminals & Live TSA Security</div>
+          <div class="flex items-center justify-between">
+            <div class="text-sm font-bold text-white">Terminals & Checkpoint Links</div>
+            <a href="${securityUrl}" target="_blank" rel="noopener noreferrer"
+              class="text-xs font-semibold text-periwinkle hover:underline">Live Checkpoints →</a>
+          </div>
           <div class="divide-y divide-white/[0.06]">
             ${terminals.map(t => `
               <div class="py-2.5 flex items-center justify-between gap-3">
-                <div>
+                <div class="min-w-0">
                   <div class="text-sm font-semibold text-white">${t.name}</div>
-                  <div class="text-xs text-white/50">${t.airlines}</div>
+                  <div class="text-xs text-white/50 truncate">${t.airlines}</div>
                 </div>
-                <span class="px-2.5 py-1 rounded-lg bg-[#222228] text-xs font-bold text-emerald-400 shrink-0">${t.tsa}</span>
+                <a href="${securityUrl}" target="_blank" rel="noopener noreferrer"
+                  class="px-2.5 py-1 rounded-lg bg-[#222228] hover:bg-[#2B2B33] text-xs font-bold text-emerald-400 shrink-0 transition">Wait Times →</a>
               </div>
             `).join('')}
           </div>
