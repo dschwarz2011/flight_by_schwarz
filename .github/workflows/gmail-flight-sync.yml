@@ -120,15 +120,16 @@ jobs:
                   if len(row) < 4:
                       continue
                   iata = (row[3] or "").strip().upper()
-                  if len(iata) != 2 or not iata.isalnum() or iata in ("\\N", "-"):
+                  if len(iata) != 2 or not iata.isalpha():
                       continue
                   for candidate in (row[1], row[2]):
                       clean_name = re.sub(r"\s+", " ", (candidate or "").strip().lower())
-                      if not clean_name or clean_name in ("\\n", "n/a", "none") or len(clean_name) < 3:
+                      if not clean_name or clean_name in ("\\n", "n/a", "none") or len(clean_name) < 4:
                           continue
                       name_to_iata.setdefault(clean_name, iata)
-                      short_name = re.sub(r"\b(airlines?|airways?|air|aviation|group)\b", "", clean_name).strip()
-                      if len(short_name) >= 3:
+                      short_name = re.sub(r"\b(airlines?|airways?|air|aviation|group)\b", "", clean_name)
+                      short_name = re.sub(r"\s+", " ", short_name).strip()
+                      if len(short_name) >= 5:
                           name_to_iata.setdefault(short_name, iata)
 
               if not name_to_iata:
@@ -161,7 +162,7 @@ jobs:
               if bare_num:
                   lower_text = re.sub(r"\s+", " ", text.lower())
                   for name in sorted(airline_codes.keys(), key=len, reverse=True):
-                      if re.search(rf"\b{re.escape(name)}\b", lower_text):
+                      if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", lower_text):
                           return f"{airline_codes[name]}{bare_num.group(1)}"
 
               return None
