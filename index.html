@@ -180,16 +180,59 @@
           </button>
         </div>
 
-        <div id="flights-filter-drawer" class="hidden pb-3 shrink-0 space-y-2">
+        <div id="flights-filter-drawer" class="hidden pb-3 shrink-0 space-y-2.5 bg-[#111114] p-3 rounded-2xl border border-white/[0.07] mb-2">
+          <div class="relative">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="flights-log-search" type="text" oninput="renderFlightsList()"
+              placeholder="Search route, flight #, aircraft, seat, tail, PNR..."
+              class="w-full bg-[#18181B] text-white placeholder-white/40 text-xs pl-8 pr-7 py-2 rounded-xl border border-white/10 focus:border-periwinkle outline-none" />
+            <button onclick="resetAllLogFilters()" title="Reset All Filters"
+              class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-periwinkle hover:text-white px-1.5 py-0.5">Reset</button>
+          </div>
           <div id="flights-year-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
-          <div class="flex items-center justify-between text-xs text-white/60 pt-1">
-            <span>Sort order</span>
-            <select id="flights-sort-select" onchange="renderFlightsList()"
-              class="bg-[#18181B] text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-white/10 outline-none">
-              <option value="desc">Newest First</option>
-              <option value="asc">Oldest First</option>
-              <option value="dist">Longest Distance</option>
-            </select>
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Cabin Class</label>
+              <select id="flights-class-select" onchange="renderFlightsList()"
+                class="w-full bg-[#18181B] text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-white/10 outline-none">
+                <option value="ALL">All Classes</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Airline</label>
+              <select id="flights-airline-select" onchange="renderFlightsList()"
+                class="w-full bg-[#18181B] text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-white/10 outline-none">
+                <option value="ALL">All Airlines</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Aircraft</label>
+              <select id="flights-aircraft-select" onchange="renderFlightsList()"
+                class="w-full bg-[#18181B] text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-white/10 outline-none">
+                <option value="ALL">All Aircraft</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Airport / Sort</label>
+              <div class="flex gap-1">
+                <select id="flights-airport-select" onchange="renderFlightsList()"
+                  class="w-1/2 bg-[#18181B] text-white text-xs font-medium px-1.5 py-1.5 rounded-lg border border-white/10 outline-none">
+                  <option value="ALL">Airport</option>
+                </select>
+                <select id="flights-sort-select" onchange="renderFlightsList()"
+                  class="w-1/2 bg-[#18181B] text-white text-xs font-medium px-1.5 py-1.5 rounded-lg border border-white/10 outline-none">
+                  <option value="desc">Newest</option>
+                  <option value="asc">Oldest</option>
+                  <option value="dist">Longest</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div id="flights-active-filter-summary" class="hidden flex items-center justify-between text-[11px] text-periwinkle font-semibold pt-0.5">
+            <span id="flights-filter-count-label"></span>
+            <button onclick="resetAllLogFilters()" class="underline">Clear filters</button>
           </div>
         </div>
 
@@ -834,10 +877,76 @@
       renderFlightsList();
     }
 
+    function normalizeCabinClass(raw) {
+      if (!raw) return 'Economy';
+      const v = raw.toString().trim().toLowerCase();
+      if (v === '10' || v.includes('basic') || (v.includes('econ') && !v.includes('prem'))) return 'Economy';
+      if (v === '20' || v.includes('prem') || v.includes('comfort') || v.includes('plus') || v.includes('extra')) return 'Premium Economy';
+      if (v === '30' || v.includes('bus') || v.includes('polaris') || v.includes('club') || v.includes('mint') || v.includes('delta one')) return 'Business';
+      if (v === '40' || v.includes('first')) return 'First Class';
+      if (v === '50' || v.includes('priv') || v.includes('charter')) return 'Private';
+      return raw.toString().trim();
+    }
+
+    function populateFilterOptions(basePool) {
+      const classSel = document.getElementById('flights-class-select');
+      const airlineSel = document.getElementById('flights-airline-select');
+      const aircraftSel = document.getElementById('flights-aircraft-select');
+      const airportSel = document.getElementById('flights-airport-select');
+      if (!classSel || !airlineSel || !aircraftSel || !airportSel) return;
+
+      const curClass = classSel.value || 'ALL';
+      const curAirline = airlineSel.value || 'ALL';
+      const curAircraft = aircraftSel.value || 'ALL';
+      const curAirport = airportSel.value || 'ALL';
+
+      const classes = Array.from(new Set(basePool.map(f => normalizeCabinClass(f.cabinClass)))).sort();
+      const standardClasses = ['Economy', 'Premium Economy', 'Business', 'First Class', 'Private'];
+      const mergedClasses = Array.from(new Set([...standardClasses, ...classes]));
+      classSel.innerHTML = `<option value="ALL">All Classes</option>` +
+        mergedClasses.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      classSel.value = mergedClasses.includes(curClass) ? curClass : 'ALL';
+
+      const airlines = Array.from(new Set(basePool.map(f => (f.airlineName || f.airline || '').trim()).filter(Boolean))).sort();
+      airlineSel.innerHTML = `<option value="ALL">All Airlines (${airlines.length})</option>` +
+        airlines.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+      airlineSel.value = airlines.includes(curAirline) ? curAirline : 'ALL';
+
+      const aircrafts = Array.from(new Set(basePool.map(f => (f.aircraft || '').trim()).filter(Boolean))).sort();
+      aircraftSel.innerHTML = `<option value="ALL">All Aircraft (${aircrafts.length})</option>` +
+        aircrafts.map(ac => `<option value="${escapeHtml(ac)}">${escapeHtml(ac)}</option>`).join('');
+      aircraftSel.value = aircrafts.includes(curAircraft) ? curAircraft : 'ALL';
+
+      const airports = Array.from(new Set(basePool.flatMap(f => [f.orig, f.dest]).filter(Boolean))).sort();
+      airportSel.innerHTML = `<option value="ALL">Airport (${airports.length})</option>` +
+        airports.map(ap => `<option value="${escapeHtml(ap)}">${escapeHtml(ap)}</option>`).join('');
+      airportSel.value = airports.includes(curAirport) ? curAirport : 'ALL';
+    }
+
+    function resetAllLogFilters() {
+      selectedFlightsYear = 'ALL';
+      const searchEl = document.getElementById('flights-log-search');
+      const classSel = document.getElementById('flights-class-select');
+      const airlineSel = document.getElementById('flights-airline-select');
+      const aircraftSel = document.getElementById('flights-aircraft-select');
+      const airportSel = document.getElementById('flights-airport-select');
+      if (searchEl) searchEl.value = '';
+      if (classSel) classSel.value = 'ALL';
+      if (airlineSel) airlineSel.value = 'ALL';
+      if (aircraftSel) aircraftSel.value = 'ALL';
+      if (airportSel) airportSel.value = 'ALL';
+      renderFlightYearPills();
+      renderFlightsList();
+    }
+
     function toggleFilterDrawer() {
       const drawer = document.getElementById('flights-filter-drawer');
       drawer.classList.toggle('hidden');
       renderFlightYearPills();
+      const basePool = flightSegment === 'active'
+        ? flights.filter(f => f.status === 'Active')
+        : flights.filter(f => f.status !== 'Active');
+      populateFilterOptions(basePool);
     }
 
     function renderFlightYearPills() {
@@ -867,9 +976,54 @@
       document.getElementById('count-finished').textContent = finishedFlights.length;
       document.getElementById('globe-summary-text').textContent = `${flights.length} flights logged · Tap to open`;
 
-      let pool = flightSegment === 'active' ? [...activeFlights] : [...finishedFlights];
+      const basePool = flightSegment === 'active' ? [...activeFlights] : [...finishedFlights];
+      populateFilterOptions(basePool);
+
+      let pool = [...basePool];
+      const searchQ = (document.getElementById('flights-log-search')?.value || '').trim().toLowerCase();
+      const classFilter = document.getElementById('flights-class-select')?.value || 'ALL';
+      const airlineFilter = document.getElementById('flights-airline-select')?.value || 'ALL';
+      const aircraftFilter = document.getElementById('flights-aircraft-select')?.value || 'ALL';
+      const airportFilter = document.getElementById('flights-airport-select')?.value || 'ALL';
+
       if (selectedFlightsYear !== 'ALL') {
         pool = pool.filter(f => getFlightYear(f) === selectedFlightsYear);
+      }
+      if (classFilter !== 'ALL') {
+        pool = pool.filter(f => normalizeCabinClass(f.cabinClass) === classFilter);
+      }
+      if (airlineFilter !== 'ALL') {
+        pool = pool.filter(f => (f.airlineName || f.airline || '').trim() === airlineFilter);
+      }
+      if (aircraftFilter !== 'ALL') {
+        pool = pool.filter(f => (f.aircraft || '').trim() === aircraftFilter);
+      }
+      if (airportFilter !== 'ALL') {
+        pool = pool.filter(f => f.orig === airportFilter || f.dest === airportFilter);
+      }
+      if (searchQ) {
+        pool = pool.filter(f => {
+          const origCity = AIRPORTS[f.orig]?.city || '';
+          const destCity = AIRPORTS[f.dest]?.city || '';
+          const origCountry = AIRPORTS[f.orig]?.country || '';
+          const destCountry = AIRPORTS[f.dest]?.country || '';
+          const hay = [
+            f.flightNo, f.airline, f.airlineName, f.orig, f.dest,
+            origCity, destCity, origCountry, destCountry,
+            f.aircraft, f.registration, f.seat, f.seatType,
+            normalizeCabinClass(f.cabinClass), f.reason, f.pnr, f.note, f.date
+          ].filter(Boolean).join(' ').toLowerCase();
+          return hay.includes(searchQ);
+        });
+      }
+
+      const hasActiveFilters = selectedFlightsYear !== 'ALL' || classFilter !== 'ALL' ||
+        airlineFilter !== 'ALL' || aircraftFilter !== 'ALL' || airportFilter !== 'ALL' || Boolean(searchQ);
+      const summaryEl = document.getElementById('flights-active-filter-summary');
+      const countLabelEl = document.getElementById('flights-filter-count-label');
+      if (summaryEl && countLabelEl) {
+        summaryEl.classList.toggle('hidden', !hasActiveFilters);
+        countLabelEl.textContent = `Showing ${pool.length} of ${basePool.length} flights`;
       }
 
       const sortMode = document.getElementById('flights-sort-select')?.value || 'desc';
@@ -921,6 +1075,7 @@
                 <div class="flex items-center gap-2">
                   ${getAirlineBadge(leg.airline)}
                   <span class="text-[13px] font-bold text-white tracking-wide">${leg.flightNo}</span>
+                  ${leg.cabinClass ? `<span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-semibold text-white/65">${escapeHtml(normalizeCabinClass(leg.cabinClass))}</span>` : ''}
                 </div>
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider ${badgeCls}">${badgeText}</span>
               </div>
@@ -1382,12 +1537,20 @@
 
           <div class="grid grid-cols-2 gap-2.5 text-xs">
             <div class="rounded-xl bg-[#1A1A1F] p-3">
-              <div class="text-white/45">Aircraft</div>
-              <div class="font-bold text-white mt-0.5">${f.aircraft || '—'}</div>
+              <div class="text-white/45">Airline</div>
+              <div class="font-bold text-white mt-0.5">${f.airlineName || f.airline || '—'}</div>
             </div>
             <div class="rounded-xl bg-[#1A1A1F] p-3">
-              <div class="text-white/45">Seat / Cabin</div>
-              <div class="font-bold text-white mt-0.5">${f.seat || '—'}</div>
+              <div class="text-white/45">Cabin Class</div>
+              <div class="font-bold text-periwinkle mt-0.5">${normalizeCabinClass(f.cabinClass)}</div>
+            </div>
+            <div class="rounded-xl bg-[#1A1A1F] p-3">
+              <div class="text-white/45">Aircraft / Tail</div>
+              <div class="font-bold text-white mt-0.5">${f.aircraft || '—'}${f.registration ? ' · ' + f.registration : ''}</div>
+            </div>
+            <div class="rounded-xl bg-[#1A1A1F] p-3">
+              <div class="text-white/45">Seat</div>
+              <div class="font-bold text-white mt-0.5">${f.seat || '—'}${f.seatType ? ' (' + f.seatType + ')' : ''}</div>
             </div>
             <div class="rounded-xl bg-[#1A1A1F] p-3">
               <div class="text-white/45">Confirmation (PNR)</div>
@@ -1494,6 +1657,24 @@
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
+              <label class="text-[11px] text-white/50">Cabin Class</label>
+              <select name="cabinClass" class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none">
+                <option value="Economy">Economy</option>
+                <option value="Premium Economy">Premium Economy</option>
+                <option value="Business">Business</option>
+                <option value="First Class">First Class</option>
+                <option value="Private">Private</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] text-white/50">Seat</label>
+              <input name="seat" placeholder="e.g. 2A or 14F"
+                class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
               <label class="text-[11px] text-white/50">Aircraft</label>
               <input name="aircraft" value="Boeing 737 MAX 8"
                 class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
@@ -1539,8 +1720,9 @@
         dayOffset: 0,
         status: fd.get('status'),
         statusLabel: 'On time',
+        cabinClass: fd.get('cabinClass') || 'Economy',
         aircraft: fd.get('aircraft'),
-        seat: '',
+        seat: (fd.get('seat') || '').toString().trim(),
         pnr: '',
         distanceMi: dist,
         durationMin: Math.round((dist / 490) * 60) + 30
@@ -1655,9 +1837,14 @@
                 dayOffset: 0,
                 status: date > today ? 'Active' : 'Finished',
                 statusLabel: 'On time',
+                cabinClass: normalizeCabinClass(item.cabinClass || item.flightClass || item.class || item.cabin || 'Economy'),
                 aircraft: item.aircraft || 'Boeing 737-800',
-                seat: item.seat || '',
+                registration: item.registration || item.tail || '',
+                seat: item.seat || item.seatNumber || '',
+                seatType: item.seatType || '',
+                reason: item.reason || item.flightReason || '',
                 pnr: item.pnr || '',
+                note: item.note || '',
                 distanceMi: dist,
                 durationMin: item.durationMin || Math.round((dist / 490) * 60) + 30
               });
@@ -1666,48 +1853,91 @@
           }
         } catch {
           const lines = text.split(/\r?\n/).filter(l => l.trim());
-          lines.slice(1).forEach((line, idx) => {
-            const cols = parseCsvRow(line);
-            const iataMatches = [];
-            cols.forEach(c => {
-              const direct = c.match(/\b([A-Z]{3})\b/);
-              if (direct && (AIRPORTS[direct[1]] || /^[A-Z]{3}$/.test(c))) {
-                iataMatches.push(direct[1]);
+          if (lines.length >= 2) {
+            const headers = parseCsvRow(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+            const findColIdx = (...names) => headers.findIndex(h => names.some(n => h === n || h.includes(n)));
+
+            const idxDate = findColIdx('date', 'departuredate');
+            const idxFlight = findColIdx('flightnumber', 'flightno', 'flight');
+            const idxFrom = findColIdx('from', 'origin', 'departureairport', 'dep');
+            const idxTo = findColIdx('to', 'destination', 'arrivalairport', 'arr');
+            const idxDepTime = findColIdx('deptime', 'departuretime');
+            const idxArrTime = findColIdx('arrtime', 'arrivaltime');
+            const idxAirline = findColIdx('airline', 'carrier');
+            const idxAircraft = findColIdx('aircraft', 'equipment', 'plane');
+            const idxReg = findColIdx('registration', 'tail');
+            const idxSeat = findColIdx('seatnumber', 'seat');
+            const idxSeatType = findColIdx('seattype');
+            const idxClass = findColIdx('flightclass', 'cabinclass', 'cabin', 'class');
+            const idxReason = findColIdx('flightreason', 'reason');
+            const idxNote = findColIdx('note', 'notes', 'comment');
+
+            const extractIata = (val) => {
+              if (!val) return '';
+              const paren = val.match(/\(([A-Z]{3})\)/);
+              if (paren) return paren[1];
+              const token = val.toUpperCase().match(/\b([A-Z]{3})\b/);
+              return token ? token[1] : '';
+            };
+
+            lines.slice(1).forEach((line, idx) => {
+              const cols = parseCsvRow(line);
+              let orig = idxFrom >= 0 ? extractIata(cols[idxFrom]) : '';
+              let dest = idxTo >= 0 ? extractIata(cols[idxTo]) : '';
+
+              if (!orig || !dest) {
+                const iataMatches = [];
+                cols.forEach(c => {
+                  const code = extractIata(c);
+                  if (code && (AIRPORTS[code] || /^[A-Z]{3}$/.test(c.trim()))) iataMatches.push(code);
+                });
+                if (iataMatches.length >= 2) {
+                  orig = orig || iataMatches[0];
+                  dest = dest || iataMatches[1];
+                }
+              }
+
+              if (orig && dest) {
+                const dateCol = idxDate >= 0 ? cols[idxDate] : (cols.find(c => /\b(19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/(19|20)\d{2}\b/.test(c)) || '');
+                const date = normalizeDateString(dateCol);
+                const rawFn = idxFlight >= 0 ? cols[idxFlight] : (cols.find(c => /^[A-Z0-9]{2}\s?\d{1,4}$/i.test(c)) || '');
+                const fnMatch = rawFn.replace(/\s+/, '').toUpperCase();
+                const rawAirline = idxAirline >= 0 ? cols[idxAirline].replace(/\s*\([A-Z0-9/]+\)\s*$/, '').trim() : '';
+                const rawAircraft = idxAircraft >= 0 ? cols[idxAircraft].replace(/\s*\([A-Z0-9-]+\)\s*$/, '').trim() : '';
+                const rawClass = idxClass >= 0 ? cols[idxClass] : '';
+                const o = AIRPORTS[orig], d = AIRPORTS[dest];
+                const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 900;
+
+                flights.push({
+                  id: 'csv-' + Date.now() + '-' + idx,
+                  tripId: 'trip-csv-' + date + '-' + orig,
+                  tripTitle: `${o?.city || orig} → ${d?.city || dest}`,
+                  date,
+                  airline: fnMatch ? fnMatch.slice(0, 2) : (rawAirline.slice(0, 2).toUpperCase() || 'FL'),
+                  airlineName: rawAirline || (fnMatch ? fnMatch.slice(0, 2) : 'Imported'),
+                  flightNo: fnMatch || `${orig}-${dest}`,
+                  orig,
+                  dest,
+                  depTime: (idxDepTime >= 0 && cols[idxDepTime]) ? cols[idxDepTime].slice(0, 5) : '10:00 AM',
+                  arrTime: (idxArrTime >= 0 && cols[idxArrTime]) ? cols[idxArrTime].slice(0, 5) : '1:15 PM',
+                  dayOffset: 0,
+                  status: date > today ? 'Active' : 'Finished',
+                  statusLabel: 'On time',
+                  cabinClass: normalizeCabinClass(rawClass),
+                  aircraft: rawAircraft || 'Imported Aircraft',
+                  registration: idxReg >= 0 ? (cols[idxReg] || '') : '',
+                  seat: idxSeat >= 0 ? (cols[idxSeat] || '') : '',
+                  seatType: idxSeatType >= 0 ? (cols[idxSeatType] || '') : '',
+                  reason: idxReason >= 0 ? (cols[idxReason] || '') : '',
+                  pnr: '',
+                  note: idxNote >= 0 ? (cols[idxNote] || '') : '',
+                  distanceMi: dist,
+                  durationMin: Math.round((dist / 490) * 60) + 30
+                });
+                importedCount++;
               }
             });
-            const dateCol = cols.find(c => /\b(19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/(19|20)\d{2}\b/.test(c)) || '';
-            const date = normalizeDateString(dateCol);
-            const fnMatch = cols.find(c => /^[A-Z0-9]{2}\s?\d{1,4}$/i.test(c))?.replace(/\s+/, '').toUpperCase() || '';
-
-            if (iataMatches.length >= 2) {
-              const orig = iataMatches[0];
-              const dest = iataMatches[1];
-              const o = AIRPORTS[orig], d = AIRPORTS[dest];
-              const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 900;
-              flights.push({
-                id: 'csv-' + Date.now() + '-' + idx,
-                tripId: 'trip-csv-' + date + '-' + orig,
-                tripTitle: `${o?.city || orig} → ${d?.city || dest}`,
-                date,
-                airline: fnMatch ? fnMatch.slice(0, 2) : 'FL',
-                airlineName: fnMatch ? fnMatch.slice(0, 2) : 'Imported',
-                flightNo: fnMatch || `${orig}-${dest}`,
-                orig,
-                dest,
-                depTime: '10:00 AM',
-                arrTime: '1:15 PM',
-                dayOffset: 0,
-                status: date > today ? 'Active' : 'Finished',
-                statusLabel: 'On time',
-                aircraft: 'Imported Aircraft',
-                seat: '',
-                pnr: '',
-                distanceMi: dist,
-                durationMin: Math.round((dist / 490) * 60) + 30
-              });
-              importedCount++;
-            }
-          });
+          }
         }
 
         if (importedCount > 0) {
