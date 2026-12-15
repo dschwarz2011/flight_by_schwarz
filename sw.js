@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flight-by-schwarz-v5';
+const CACHE_NAME = 'flight-by-schwarz-v7';
 const ASSETS = [
   './',
   './index.html',

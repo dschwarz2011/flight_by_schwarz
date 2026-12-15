@@ -267,15 +267,24 @@
             <div class="flex items-center gap-3.5">
               <img src="icon-192.png" alt="Flight by Schwarz Captain"
                 class="w-14 h-14 rounded-full object-cover border-2 border-periwinkle/60 shadow-lg shrink-0" />
-              <div>
-                <div class="text-[19px] font-bold text-white leading-tight">Dmitriy Schwarz</div>
-                <div class="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-0.5 rounded-full bg-[#1E2438] text-[#60A5FA] text-xs font-semibold">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                    <circle cx="12" cy="10" r="6"></circle>
-                    <path d="M12 16v5M8 21h8"></path>
-                  </svg>
-                  <span>Globetrotter · IAH</span>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2">
+                  <div id="profile-display-name" onclick="openEditProfileModal()" title="Tap to edit profile name"
+                    class="text-[19px] font-bold text-white leading-tight truncate cursor-pointer hover:text-periwinkle transition">Dmitriy Schwarz</div>
+                  <button onclick="openEditProfileModal()" title="Edit Profile Name & Home Airport"
+                    class="p-1 rounded-lg bg-white/[0.06] hover:bg-white/15 text-white/65 hover:text-white transition shrink-0">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
                 </div>
+                <button onclick="openMilestonesModal()" title="View Traveler Rank & Adventure Scopes"
+                  class="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-0.5 rounded-full bg-[#1E2438] hover:bg-[#27304D] text-[#60A5FA] text-xs font-semibold transition">
+                  <span id="profile-rank-emoji">🌍</span>
+                  <span id="profile-rank-badge">Globetrotter · IAH</span>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="opacity-75"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
               </div>
             </div>
 
@@ -311,6 +320,20 @@
                 </button>
               </div>
             </div>
+          </div>
+
+          <div onclick="openMilestonesModal()"
+            class="rounded-[22px] p-4 bg-gradient-to-br from-[#16202A] via-[#171C28] to-[#1D1829] border border-sky-400/15 space-y-3 cursor-pointer hover:border-sky-400/30 transition">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-[15px] font-bold text-white flex items-center gap-1.5">
+                  <span>Travel Ranks & Adventure Scopes</span>
+                </div>
+                <div id="profile-xp-subtitle" class="text-xs text-white/55 mt-0.5">14 categories · Continents, Arctic, Safari, Islands, States & more</div>
+              </div>
+              <span id="profile-next-rank-pill" class="px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 text-[11px] font-bold shrink-0">View Scopes →</span>
+            </div>
+            <div id="profile-scopes-mini-grid" class="grid grid-cols-3 gap-2"></div>
           </div>
 
           <div class="rounded-[22px] p-4 bg-gradient-to-br from-[#23192D] to-[#1A1523] border border-purple-400/15 space-y-3">
@@ -1516,6 +1539,530 @@
       `;
     }
 
+    const PROFILE_CFG_KEY = 'flight_by_schwarz_profile_v1';
+
+    function getProfileConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROFILE_CFG_KEY) || '{}');
+        return {
+          name: saved.name || 'Dmitriy Schwarz',
+          homeBase: (saved.homeBase || 'IAH').toUpperCase()
+        };
+      } catch {
+        return { name: 'Dmitriy Schwarz', homeBase: 'IAH' };
+      }
+    }
+
+    function saveProfileConfig(cfg) {
+      localStorage.setItem(PROFILE_CFG_KEY, JSON.stringify({
+        name: (cfg.name || 'Dmitriy Schwarz').trim() || 'Dmitriy Schwarz',
+        homeBase: (cfg.homeBase || 'IAH').trim().toUpperCase() || 'IAH'
+      }));
+      renderProfileOverview();
+    }
+
+    function openEditProfileModal() {
+      const cfg = getProfileConfig();
+      openModal(`
+        <form onsubmit="submitEditProfile(event)" class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-white">Edit Traveler Profile</h2>
+              <p class="text-xs text-white/55">Stored independently on this device</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-white/65 mb-1">Display Name</label>
+              <input name="displayName" required maxlength="36" value="${escapeHtml(cfg.name)}"
+                placeholder="e.g. Brittany Schwarz"
+                class="w-full bg-[#1A1A20] text-white text-sm px-3.5 py-2.5 rounded-xl border border-white/10 focus:border-periwinkle outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-white/65 mb-1">Home Airport (IATA)</label>
+              <input name="homeBase" required maxlength="3" value="${escapeHtml(cfg.homeBase)}"
+                placeholder="IAH"
+                class="w-full bg-[#1A1A20] text-white text-sm uppercase px-3.5 py-2.5 rounded-xl border border-white/10 focus:border-periwinkle outline-none" />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-2xl bg-periwinkle font-bold text-sm text-white">
+            Save Profile
+          </button>
+        </form>
+      `);
+    }
+
+    function submitEditProfile(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      saveProfileConfig({
+        name: fd.get('displayName'),
+        homeBase: fd.get('homeBase')
+      });
+      closeModal();
+      showToast('Profile updated');
+    }
+
+    const COUNTRY_CONTINENT = {
+      'United States': 'North America', 'Canada': 'North America', 'Mexico': 'North America',
+      'Costa Rica': 'North America', 'Panama': 'North America', 'Bahamas': 'North America',
+      'Puerto Rico': 'North America', 'Sint Maarten': 'North America',
+      'Colombia': 'South America', 'Peru': 'South America', 'Brazil': 'South America', 'Argentina': 'South America',
+      'United Kingdom': 'Europe', 'Spain': 'Europe', 'France': 'Europe', 'Italy': 'Europe',
+      'Germany': 'Europe', 'Netherlands': 'Europe', 'Switzerland': 'Europe', 'Austria': 'Europe',
+      'Czech Republic': 'Europe', 'Hungary': 'Europe', 'Croatia': 'Europe', 'Serbia': 'Europe',
+      'Montenegro': 'Europe', 'Greece': 'Europe', 'Ukraine': 'Europe', 'Ireland': 'Europe',
+      'Portugal': 'Europe', 'Denmark': 'Europe', 'Norway': 'Europe',
+      'Japan': 'Asia', 'United Arab Emirates': 'Asia', 'Qatar': 'Asia', 'Turkey': 'Asia',
+      'South Africa': 'Africa', 'Kenya': 'Africa', 'Tanzania': 'Africa', 'Egypt': 'Africa', 'Morocco': 'Africa',
+      'Australia': 'Oceania', 'New Zealand': 'Oceania'
+    };
+
+    const US_AIRPORT_STATE = {
+      IAH: 'Texas', HOU: 'Texas', DFW: 'Texas', DAL: 'Texas', AUS: 'Texas', MAF: 'Texas', SAT: 'Texas',
+      JFK: 'New York', LGA: 'New York', BUF: 'New York',
+      EWR: 'New Jersey',
+      LAX: 'California', SFO: 'California', SAN: 'California', SJC: 'California', OAK: 'California', SNA: 'California',
+      MIA: 'Florida', FLL: 'Florida', MCO: 'Florida', TPA: 'Florida',
+      ORD: 'Illinois', MDW: 'Illinois',
+      DEN: 'Colorado', ASE: 'Colorado',
+      ATL: 'Georgia',
+      BOS: 'Massachusetts',
+      SEA: 'Washington',
+      LAS: 'Nevada',
+      PHX: 'Arizona',
+      CLT: 'North Carolina', RDU: 'North Carolina',
+      BNA: 'Tennessee',
+      MSY: 'Louisiana',
+      JAC: 'Wyoming',
+      ABQ: 'New Mexico',
+      IAD: 'Virginia', DCA: 'Virginia',
+      MCI: 'Missouri', STL: 'Missouri',
+      MSP: 'Minnesota', DTW: 'Michigan', PHL: 'Pennsylvania', SLC: 'Utah', HNL: 'Hawaii', OGG: 'Hawaii', ANC: 'Alaska'
+    };
+
+    const ISLAND_AIRPORTS = new Set([
+      'ACE', 'LPA', 'FUE', 'PMI', 'IBZ', 'EFL', 'JMK', 'JTR', 'MLO', 'OLB',
+      'SXM', 'NAS', 'SJU', 'CUN', 'HNL', 'OGG', 'DUB', 'LHR', 'LGW', 'MAN', 'EDI', 'NRT', 'HND'
+    ]);
+
+    const SAFARI_COUNTRIES = new Set(['Kenya', 'Tanzania', 'South Africa', 'Botswana', 'Namibia', 'Zimbabwe', 'Zambia', 'Uganda', 'Rwanda']);
+
+    const OVERALL_RANKS = [
+      { minXp: 0, title: 'Window Seat Rookie', emoji: '🛫' },
+      { minXp: 150, title: 'Weekend Jetsetter', emoji: '🧳' },
+      { minXp: 400, title: 'Regional Explorer', emoji: '🧭' },
+      { minXp: 850, title: 'Continental Voyager', emoji: '🗺️' },
+      { minXp: 1500, title: 'Globetrotter', emoji: '🌍' },
+      { minXp: 2600, title: 'Stratosphere Captain', emoji: '👨‍✈️' },
+      { minXp: 4000, title: 'Earth Circumnavigator', emoji: '🛸' }
+    ];
+
+    const MED_AIRPORTS = new Set([
+      'BCN', 'ALC', 'SVQ', 'PMI', 'IBZ', 'ACE', 'LPA', 'FUE', 'NCE', 'LYS',
+      'BIQ', 'EAS', 'BRI', 'FCO', 'MXP', 'LIN', 'NAP', 'FLR', 'OLB', 'ATH',
+      'EFL', 'JMK', 'JTR', 'MLO', 'DBV', 'SPU', 'TIV', 'ZAG', 'BEG', 'LIS', 'OPO'
+    ]);
+
+    const LATAM_CARIB_AIRPORTS = new Set([
+      'CUN', 'MEX', 'PVR', 'OAX', 'SJD', 'SXM', 'NAS', 'SJU', 'PTY', 'SJO',
+      'CTG', 'MDE', 'CUZ', 'IGR', 'IGU', 'AEP', 'EZE', 'GRU', 'GIG', 'LIM', 'BOG'
+    ]);
+
+    const DESERT_CANYON_AIRPORTS = new Set(['PHX', 'LAS', 'ABQ', 'MAF']);
+
+    function computeTravelMilestones() {
+      const uniqueAirports = new Set();
+      const uniqueCountries = new Set();
+      const uniqueAirlines = new Set();
+      const uniqueAircraft = new Set();
+      const continentVisits = {};
+      const stateVisits = {};
+      const islandVisits = {};
+      let arcticTouches = 0;
+      let farthestNorthLat = -90;
+      let farthestNorthAp = null;
+      let southernHemTouches = 0;
+      let farthestSouthLat = 90;
+      let farthestSouthAp = null;
+      let safariTouches = 0;
+      let medTouches = 0;
+      let latamTouches = 0;
+      let desertTouches = 0;
+      let transatlLegs = 0;
+      let widebodyLegs = 0;
+      let boeingLegs = 0;
+      let airbusLegs = 0;
+      let premiumLegs = 0;
+      let totalMiles = 0;
+      let longHaulCount = 0;
+
+      flights.forEach(f => {
+        const dist = f.distanceMi || 0;
+        totalMiles += dist;
+        if (dist >= 3000) longHaulCount++;
+
+        const al = (f.airlineName || f.airline || '').trim();
+        if (al) uniqueAirlines.add(al);
+
+        const ac = (f.aircraft || '').trim();
+        if (ac) {
+          uniqueAircraft.add(ac);
+          if (/747|767|777|787|A330|A350|A380/i.test(ac)) widebodyLegs++;
+          if (/717|737|747|767|777|787/i.test(ac)) boeingLegs++;
+          if (/A319|A320|A321|A330|A350|A380/i.test(ac)) airbusLegs++;
+        }
+
+        const cls = normalizeCabinClass(f.cabinClass);
+        if (cls !== 'Economy') premiumLegs++;
+
+        const o = AIRPORTS[f.orig];
+        const d = AIRPORTS[f.dest];
+        if (o && d) {
+          const isNaToEu = o.lon < -30 && d.lon > -15 && d.lat > 20;
+          const isEuToNa = d.lon < -30 && o.lon > -15 && o.lat > 20;
+          if (isNaToEu || isEuToNa) transatlLegs++;
+        }
+
+        [f.orig, f.dest].forEach(code => {
+          const ap = AIRPORTS[code];
+          if (!ap) return;
+          uniqueAirports.add(code);
+          uniqueCountries.add(ap.country);
+
+          const cont = COUNTRY_CONTINENT[ap.country];
+          if (cont) continentVisits[cont] = (continentVisits[cont] || 0) + 1;
+
+          if (ap.country === 'United States' && US_AIRPORT_STATE[code]) {
+            const st = US_AIRPORT_STATE[code];
+            stateVisits[st] = (stateVisits[st] || 0) + 1;
+          }
+
+          if (ISLAND_AIRPORTS.has(code)) {
+            islandVisits[code] = (islandVisits[code] || 0) + 1;
+          }
+
+          if (ap.lat >= 60) {
+            arcticTouches++;
+          }
+          if (ap.lat > farthestNorthLat) {
+            farthestNorthLat = ap.lat;
+            farthestNorthAp = `${code} (${ap.city}, ${ap.lat.toFixed(1)}°N)`;
+          }
+
+          if (ap.lat < 0) {
+            southernHemTouches++;
+          }
+          if (ap.lat < farthestSouthLat) {
+            farthestSouthLat = ap.lat;
+            farthestSouthAp = `${code} (${ap.city}, ${Math.abs(ap.lat).toFixed(1)}°S)`;
+          }
+
+          if (SAFARI_COUNTRIES.has(ap.country)) {
+            safariTouches++;
+          }
+          if (MED_AIRPORTS.has(code)) {
+            medTouches++;
+          }
+          if (LATAM_CARIB_AIRPORTS.has(code)) {
+            latamTouches++;
+          }
+          if (DESERT_CANYON_AIRPORTS.has(code)) {
+            desertTouches++;
+          }
+        });
+      });
+
+      const contCount = Object.keys(continentVisits).length;
+      const stateCount = Object.keys(stateVisits).length;
+      const islandCount = Object.keys(islandVisits).length;
+      const arcticTrips = Math.ceil(arcticTouches / 2);
+      const southernTrips = Math.ceil(southernHemTouches / 2);
+      const safariTrips = Math.ceil(safariTouches / 2);
+      const medTrips = Math.ceil(medTouches / 2);
+      const latamTrips = Math.ceil(latamTouches / 2);
+      const desertTrips = Math.ceil(desertTouches / 2);
+
+      const xp = Math.round(
+        flights.length * 4 +
+        uniqueCountries.size * 35 +
+        uniqueAirports.size * 8 +
+        contCount * 120 +
+        stateCount * 15 +
+        islandCount * 20 +
+        arcticTrips * 80 +
+        southernTrips * 65 +
+        safariTrips * 90 +
+        transatlLegs * 25 +
+        widebodyLegs * 15 +
+        premiumLegs * 20 +
+        Math.floor(totalMiles / 1000)
+      );
+
+      let currentRank = OVERALL_RANKS[0];
+      let nextRank = null;
+      for (let i = 0; i < OVERALL_RANKS.length; i++) {
+        if (xp >= OVERALL_RANKS[i].minXp) {
+          currentRank = OVERALL_RANKS[i];
+          nextRank = OVERALL_RANKS[i + 1] || null;
+        }
+      }
+
+      const scopes = [
+        {
+          id: 'continents',
+          icon: '🌎',
+          title: 'Continents',
+          value: `${contCount} / 7`,
+          pct: Math.min(100, Math.round((contCount / 7) * 100)),
+          unlocked: contCount >= 1,
+          tier: contCount >= 6 ? 'World Master' : contCount >= 4 ? 'Intercontinental' : contCount >= 2 ? 'Cross-Ocean' : 'Home Turf',
+          detail: Object.entries(continentVisits).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} (${v})`).join(' · ') || 'No continents logged yet',
+          nextGoal: contCount < 7 ? `Visit ${7 - contCount} more continent${7 - contCount > 1 ? 's' : ''}` : 'All 7 continents conquered!'
+        },
+        {
+          id: 'countries',
+          icon: '🚩',
+          title: 'Countries & Territories',
+          value: `${uniqueCountries.size} stamps`,
+          pct: Math.min(100, Math.round((uniqueCountries.size / 50) * 100)),
+          unlocked: uniqueCountries.size >= 1,
+          tier: uniqueCountries.size >= 40 ? 'Diplomat' : uniqueCountries.size >= 25 ? 'World Citizen' : uniqueCountries.size >= 10 ? 'Border Hopper' : 'First Stamp',
+          detail: `${uniqueCountries.size} countries across ${uniqueAirports.size} airports`,
+          nextGoal: uniqueCountries.size < 50 ? `${50 - uniqueCountries.size} more countries to 50-Country Club` : '50-Country Club unlocked!'
+        },
+        {
+          id: 'states',
+          icon: '🇺🇸',
+          title: 'US States Explored',
+          value: `${stateCount} / 50`,
+          pct: Math.min(100, Math.round((stateCount / 50) * 100)),
+          unlocked: stateCount >= 1,
+          tier: stateCount >= 40 ? '50-State Trailblazer' : stateCount >= 25 ? 'Coast-to-Coast Pro' : stateCount >= 12 ? 'State Collector' : 'Regional Flyer',
+          detail: Object.entries(stateVisits).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([st, c]) => `${st} (${c})`).join(', ') || 'No US states logged yet',
+          nextGoal: `Next milestone: ${stateCount < 15 ? '15 States' : stateCount < 25 ? '25 States (Halfway!)' : stateCount < 40 ? '40 States' : 'All 50 States'}`
+        },
+        {
+          id: 'mediterranean',
+          icon: '🫒',
+          title: 'Mediterranean & Iberia',
+          value: `${medTrips} trip${medTrips === 1 ? '' : 's'}`,
+          pct: Math.min(100, Math.round((medTrips / 10) * 100)),
+          unlocked: medTrips >= 1,
+          tier: medTrips >= 10 ? 'Mare Nostrum Legend' : medTrips >= 5 ? 'Mediterranean Regular' : medTrips >= 1 ? 'Sun & Coast Flyer' : 'Locked',
+          detail: `${medTouches} airport legs in Spain, Portugal, Italy, France, Greece & Balkans`,
+          nextGoal: medTrips >= 10 ? 'Mare Nostrum Legend unlocked!' : `${10 - medTrips} more Med trips to Mare Nostrum Legend`
+        },
+        {
+          id: 'latam-carib',
+          icon: '🌴',
+          title: 'Latin America & Caribbean',
+          value: `${latamTrips} trip${latamTrips === 1 ? '' : 's'}`,
+          pct: Math.min(100, Math.round((latamTrips / 12) * 100)),
+          unlocked: latamTrips >= 1,
+          tier: latamTrips >= 12 ? 'Pan-American Veteran' : latamTrips >= 6 ? 'Tropics Explorer' : latamTrips >= 1 ? 'Southbound Flyer' : 'Locked',
+          detail: `${latamTouches} legs across Mexico, Caribbean, Central & South America`,
+          nextGoal: latamTrips >= 12 ? 'Pan-American Veteran unlocked!' : `${12 - latamTrips} more trips to Pan-American Veteran`
+        },
+        {
+          id: 'islands',
+          icon: '🏝️',
+          title: 'Island Hopper',
+          value: `${islandCount} island${islandCount === 1 ? '' : 's'}`,
+          pct: Math.min(100, Math.round((islandCount / 15) * 100)),
+          unlocked: islandCount >= 1,
+          tier: islandCount >= 15 ? 'Archipelago Legend' : islandCount >= 8 ? 'Island Connoisseur' : islandCount >= 3 ? 'Reef Hopper' : 'Mainlander',
+          detail: Object.keys(islandVisits).length ? `Airports: ${Object.keys(islandVisits).join(', ')}` : 'Canaries, Balearics, Greek Isles, Caribbean & UK/Japan',
+          nextGoal: islandCount >= 15 ? 'Archipelago Legend unlocked!' : `${15 - islandCount} more unique island airports to Archipelago Legend`
+        },
+        {
+          id: 'arctic',
+          icon: '❄️',
+          title: 'Arctic & Sub-Arctic',
+          value: `${arcticTrips} trip${arcticTrips === 1 ? '' : 's'}`,
+          pct: Math.min(100, Math.round((arcticTrips / 5) * 100)),
+          unlocked: arcticTrips >= 1,
+          tier: arcticTrips >= 5 ? 'Polar Explorer' : arcticTrips >= 2 ? 'Aurora Chaser' : arcticTrips >= 1 ? 'Nordic Pioneer' : 'Unexplored',
+          detail: farthestNorthAp ? `Farthest north: ${farthestNorthAp}` : 'Fly above 60°N (Tromsø, Oslo, Anchorage, Reykjavik)',
+          nextGoal: arcticTrips >= 5 ? 'Polar Explorer unlocked!' : `${5 - arcticTrips} more high-latitude trips to Polar Explorer`
+        },
+        {
+          id: 'southern-hemi',
+          icon: '🧭',
+          title: 'Southern Hemisphere',
+          value: `${southernTrips} trip${southernTrips === 1 ? '' : 's'}`,
+          pct: Math.min(100, Math.round((southernTrips / 5) * 100)),
+          unlocked: southernTrips >= 1,
+          tier: southernTrips >= 5 ? 'Equatorial Crosser' : southernTrips >= 1 ? 'South of the Line' : 'Northern Only',
+          detail: farthestSouthAp ? `Farthest south: ${farthestSouthAp}` : 'Cross south of 0° latitude into South America, Africa or Oceania',
+          nextGoal: southernTrips >= 5 ? 'Equatorial Crosser unlocked!' : `${5 - southernTrips} more southern trips to Equatorial Crosser`
+        },
+        {
+          id: 'safari',
+          icon: '🦁',
+          title: 'Safari & Savanna',
+          value: `${safariTrips} trip${safariTrips === 1 ? '' : 's'}`,
+          pct: Math.min(100, Math.round((safariTrips / 4) * 100)),
+          unlocked: safariTrips >= 1,
+          tier: safariTrips >= 4 ? 'Big Five Ranger' : safariTrips >= 1 ? 'Bush Pilot' : 'Next Adventure',
+          detail: safariTrips > 0 ? `${safariTouches} wildlife/African hub touches` : 'Unlocked when flying to Kenya, Tanzania, South Africa, Botswana or Namibia',
+          nextGoal: safariTrips >= 4 ? 'Big Five Ranger unlocked!' : 'Log a safari gateway flight to unlock'
+        },
+        {
+          id: 'desert-canyon',
+          icon: '🏜️',
+          title: 'Desert & Red Rock',
+          value: `${desertTrips} trip${desertTrips === 1 ? '' : 's'}`,
+          pct: Math.min(100, Math.round((desertTrips / 8) * 100)),
+          unlocked: desertTrips >= 1,
+          tier: desertTrips >= 8 ? 'Canyon Nomad' : desertTrips >= 3 ? 'Arid Explorer' : desertTrips >= 1 ? 'Desert Flyer' : 'Locked',
+          detail: `${desertTouches} legs via desert/canyon gateways (PHX, LAS, ABQ, MAF)`,
+          nextGoal: desertTrips >= 8 ? 'Canyon Nomad unlocked!' : `${8 - desertTrips} more desert trips to Canyon Nomad`
+        },
+        {
+          id: 'transatlantic',
+          icon: '🌊',
+          title: 'Transatlantic Crossing',
+          value: `${transatlLegs} leg${transatlLegs === 1 ? '' : 's'}`,
+          pct: Math.min(100, Math.round((transatlLegs / 50) * 100)),
+          unlocked: transatlLegs >= 1,
+          tier: transatlLegs >= 50 ? 'Atlantic Shuttle' : transatlLegs >= 20 ? 'Pond Hopper' : transatlLegs >= 1 ? 'Atlantic Crosser' : 'Locked',
+          detail: `Direct North America ↔ Europe crossings logged`,
+          nextGoal: transatlLegs >= 50 ? 'Atlantic Shuttle unlocked!' : `${50 - transatlLegs} more transatlantic legs to Atlantic Shuttle`
+        },
+        {
+          id: 'widebody',
+          icon: '🛫',
+          title: 'Widebody & Long-Haul',
+          value: `${widebodyLegs} legs`,
+          pct: Math.min(100, Math.round((widebodyLegs / 60) * 100)),
+          unlocked: widebodyLegs >= 1,
+          tier: widebodyLegs >= 60 ? 'Twin-Aisle Captain' : widebodyLegs >= 25 ? 'Heavy Metal Flyer' : widebodyLegs >= 1 ? 'Widebody Rookie' : 'Locked',
+          detail: `${widebodyLegs} widebody legs · ${longHaulCount} flights ≥ 3,000 mi (${totalMiles.toLocaleString()} mi total)`,
+          nextGoal: widebodyLegs >= 60 ? 'Twin-Aisle Captain unlocked!' : `${60 - widebodyLegs} more widebody legs to Twin-Aisle Captain`
+        },
+        {
+          id: 'fleet-variety',
+          icon: '🛩️',
+          title: 'Fleet & Airline Collector',
+          value: `${uniqueAirlines.size} lines · ${uniqueAircraft.size} types`,
+          pct: Math.min(100, Math.round(((uniqueAirlines.size + uniqueAircraft.size) / 45) * 100)),
+          unlocked: (uniqueAirlines.size + uniqueAircraft.size) >= 1,
+          tier: (uniqueAirlines.size + uniqueAircraft.size) >= 35 ? 'Aviation Spotter' : (uniqueAirlines.size + uniqueAircraft.size) >= 15 ? 'Hangar Collector' : 'First Carrier',
+          detail: `${uniqueAirlines.size} airlines and ${uniqueAircraft.size} distinct aircraft types in your logbook`,
+          nextGoal: 'Log new airlines and aircraft models to expand your hangar'
+        },
+        {
+          id: 'front-cabin',
+          icon: '🥂',
+          title: 'Premium Cabin Club',
+          value: `${premiumLegs} leg${premiumLegs === 1 ? '' : 's'}`,
+          pct: Math.min(100, Math.round((premiumLegs / 25) * 100)),
+          unlocked: premiumLegs >= 1,
+          tier: premiumLegs >= 25 ? 'Lounge Royalty' : premiumLegs >= 10 ? 'Up-Front Regular' : premiumLegs >= 1 ? 'Cabin Upgrade' : 'Economy Only',
+          detail: `Non-economy cabin legs (Premium Economy, Business, First Class, Private)`,
+          nextGoal: premiumLegs >= 25 ? 'Lounge Royalty unlocked!' : `${25 - premiumLegs} more premium cabin legs to Lounge Royalty`
+        }
+      ];
+
+      return { xp, currentRank, nextRank, scopes };
+    }
+
+    let activeScopeFilter = 'ALL';
+
+    function setScopeFilter(filterKey) {
+      activeScopeFilter = filterKey;
+      openMilestonesModal();
+    }
+
+    function openMilestonesModal() {
+      const m = computeTravelMilestones();
+      const nextXpText = m.nextRank
+        ? `${m.xp.toLocaleString()} / ${m.nextRank.minXp.toLocaleString()} XP to ${m.nextRank.emoji} ${m.nextRank.title}`
+        : `${m.xp.toLocaleString()} XP · Max Rank Achieved`;
+      const rankPct = m.nextRank
+        ? Math.min(100, Math.round(((m.xp - m.currentRank.minXp) / (m.nextRank.minXp - m.currentRank.minXp)) * 100))
+        : 100;
+
+      const unlockedCount = m.scopes.filter(s => s.unlocked).length;
+      const visibleScopes = activeScopeFilter === 'UNLOCKED'
+        ? m.scopes.filter(s => s.unlocked)
+        : activeScopeFilter === 'LOCKED'
+          ? m.scopes.filter(s => !s.unlocked)
+          : m.scopes;
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-white">Travel Ranks & ${m.scopes.length} Scopes</h2>
+              <p class="text-xs text-white/55">${unlockedCount} of ${m.scopes.length} scopes active · ${flights.length} flights logged</p>
+            </div>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+
+          <div class="rounded-2xl p-4 bg-gradient-to-br from-[#232552] via-[#313582] to-[#4A4FD4] border border-white/15 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="text-3xl">${m.currentRank.emoji}</span>
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-white/70">Current Rank</div>
+                  <div class="text-lg font-extrabold text-white">${m.currentRank.title}</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-base font-extrabold text-white">${m.xp.toLocaleString()} XP</div>
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-black/35 overflow-hidden">
+              <div class="h-full bg-emerald-400 rounded-full transition-all" style="width:${rankPct}%"></div>
+            </div>
+            <div class="text-[11px] text-white/80 font-medium">${nextXpText}</div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="setScopeFilter('ALL')"
+              class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${activeScopeFilter === 'ALL' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/65 border border-white/10'}">
+              All (${m.scopes.length})
+            </button>
+            <button onclick="setScopeFilter('UNLOCKED')"
+              class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${activeScopeFilter === 'UNLOCKED' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/65 border border-white/10'}">
+              Unlocked (${unlockedCount})
+            </button>
+            <button onclick="setScopeFilter('LOCKED')"
+              class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${activeScopeFilter === 'LOCKED' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/65 border border-white/10'}">
+              Unexplored (${m.scopes.length - unlockedCount})
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            ${visibleScopes.map(s => `
+              <div class="rounded-2xl bg-[#1A1A20] p-3.5 border ${s.unlocked ? 'border-white/[0.08]' : 'border-white/[0.04] opacity-75'} space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl">${s.icon}</span>
+                    <div>
+                      <div class="text-sm font-bold text-white">${s.title}</div>
+                      <div class="text-[11px] font-semibold ${s.unlocked ? 'text-periwinkle' : 'text-white/45'}">${s.tier}</div>
+                    </div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg bg-white/[0.06] text-xs font-extrabold text-white">${s.value}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div class="h-full ${s.unlocked ? 'bg-periwinkle' : 'bg-white/25'} rounded-full" style="width:${s.pct}%"></div>
+                </div>
+                <div class="text-[11px] text-white/70">${escapeHtml(s.detail)}</div>
+                <div class="text-[10px] text-emerald-400/90 font-semibold">Next: ${escapeHtml(s.nextGoal)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    }
+
     function getVisitedCountries() {
       const countryMap = new Map();
       flights.forEach(f => {
@@ -1530,6 +2077,36 @@
     }
 
     function renderProfileOverview() {
+      const cfg = getProfileConfig();
+      const nameEl = document.getElementById('profile-display-name');
+      if (nameEl) nameEl.textContent = cfg.name;
+
+      const m = computeTravelMilestones();
+      const emojiEl = document.getElementById('profile-rank-emoji');
+      const badgeEl = document.getElementById('profile-rank-badge');
+      const nextPillEl = document.getElementById('profile-next-rank-pill');
+      const miniGridEl = document.getElementById('profile-scopes-mini-grid');
+
+      if (emojiEl) emojiEl.textContent = m.currentRank.emoji;
+      if (badgeEl) badgeEl.textContent = `${m.currentRank.title} · ${cfg.homeBase}`;
+      if (nextPillEl) nextPillEl.textContent = `${m.xp.toLocaleString()} XP →`;
+
+      if (miniGridEl) {
+        const highlights = m.scopes.slice(0, 3);
+        miniGridEl.innerHTML = highlights.map(s => `
+          <div class="rounded-xl bg-black/35 border border-white/[0.06] p-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span>${s.icon}</span>
+              <span class="font-extrabold text-white">${s.value}</span>
+            </div>
+            <div class="text-[11px] font-semibold text-white/75 mt-1 truncate">${s.title}</div>
+            <div class="w-full h-1 rounded-full bg-white/10 mt-1.5 overflow-hidden">
+              <div class="h-full bg-sky-400 rounded-full" style="width:${s.pct}%"></div>
+            </div>
+          </div>
+        `).join('');
+      }
+
       const countries = getVisitedCountries();
       document.getElementById('profile-country-count').textContent = countries.length;
 
