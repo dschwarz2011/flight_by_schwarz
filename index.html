@@ -987,7 +987,12 @@
       const stage = parseInt(imgEl.dataset.logoStage || '0', 10);
       if (stage === 0 && /^[A-Z]{2}$/.test(clean)) {
         imgEl.dataset.logoStage = '1';
-        imgEl.src = `https://airlabs.co/img/airline/m/${clean}.png`;
+        imgEl.src = `https://soaringsymbols.org/api/airlines/${clean}/tail.svg`;
+        return;
+      }
+      if (stage === 1 && /^[A-Z]{2}$/.test(clean)) {
+        imgEl.dataset.logoStage = '2';
+        imgEl.src = `https://pics.avs.io/120/120/${clean}.png`;
         return;
       }
       if (imgEl.parentElement) {
@@ -1000,13 +1005,11 @@
       if (!/^[A-Z]{2}$/.test(clean)) {
         return getAirlineColorBadge(clean);
       }
-      const hue = getAirlineHue(clean);
-      const primaryUrl = `https://pics.avs.io/120/120/${clean}.png`;
+      const primaryUrl = `https://soaringsymbols.org/api/airlines/${clean}/icon.svg`;
       return `
-        <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg overflow-hidden shrink-0 shadow-sm"
-          style="background:radial-gradient(circle at 30% 25%, hsla(${hue}, 82%, 58%, 0.28), hsla(${hue}, 70%, 22%, 0.65));border:1px solid hsla(${hue}, 80%, 65%, 0.45)">
+        <span class="inline-flex items-center justify-center w-6 h-6 shrink-0">
           <img src="${primaryUrl}" data-logo-stage="0" alt="${escapeHtml(clean)}" loading="lazy"
-            class="w-full h-full object-contain p-0.5 rounded-md"
+            class="w-full h-full object-contain"
             onerror="handleAirlineLogoError(this, '${escapeHtml(clean)}')" />
         </span>
       `;
