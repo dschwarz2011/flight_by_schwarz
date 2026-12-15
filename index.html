@@ -1789,23 +1789,38 @@
       `);
     }
 
+    const MCP_SERVER_CODE = [
+      '# Flight by Schwarz — Local FastMCP Server (server.py)',
+      'from mcp.server.fastmcp import FastMCP',
+      'import json',
+      '',
+      'mcp = FastMCP("Flight by Schwarz")',
+      '',
+      '@mcp.tool()',
+      'def get_flight_stats(year: str = "ALL") -> dict:',
+      '    with open("flight-by-schwarz-backup.json") as f:',
+      '        data = json.load(f)',
+      '    rows = data if year == "ALL" else [r for r in data if r["date"].startswith(year)]',
+      '    return {"flights": len(rows), "miles": sum(r.get("distanceMi", 0) for r in rows)}',
+      '',
+      'if __name__ == "__main__":',
+      '    mcp.run()'
+    ].join('\n');
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function copyMcpSnippet() {
+      navigator.clipboard.writeText(MCP_SERVER_CODE);
+      showToast('MCP server snippet copied');
+    }
+
     function openMcpSetupModal() {
-      const snippet = `# Flight by Schwarz — Local FastMCP Server (server.py)
-from mcp.server.fastmcp import FastMCP
-import json
-
-mcp = FastMCP("Flight by Schwarz")
-
-@mcp.tool()
-def get_flight_stats(year: str = "ALL") -> dict:
-    with open("flight-by-schwarz-backup.json") as f:
-        data = json.load(f)
-    rows = data if year == "ALL" else [r for r in data if r["date"].startswith(year)]
-    return {"flights": len(rows), "miles": sum(r.get("distanceMi", 0) for r in rows)}
-
-if __name__ == "__main__":
-    mcp.run()`;
-
       openModal(`
         <div class="space-y-3.5">
           <div class="flex items-center justify-between">
@@ -1813,8 +1828,8 @@ if __name__ == "__main__":
             <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
           <p class="text-xs text-white/65">Run this local Python FastMCP server to query your <strong>Flight by Schwarz</strong> database from Claude Desktop, Cursor, or Gemini CLI for free:</p>
-          <pre class="bg-[#0B0B0E] text-emerald-400 text-[11px] p-3 rounded-xl overflow-x-auto border border-white/10">${snippet}</pre>
-          <button onclick="navigator.clipboard.writeText(\`${snippet.replace(/`/g, '\\`')}\`); showToast('MCP server snippet copied')"
+          <pre class="bg-[#0B0B0E] text-emerald-400 text-[11px] p-3 rounded-xl overflow-x-auto border border-white/10">${escapeHtml(MCP_SERVER_CODE)}</pre>
+          <button onclick="copyMcpSnippet()"
             class="w-full py-2.5 rounded-xl bg-periwinkle text-xs font-bold text-white">Copy Python MCP Server</button>
         </div>
       `);
@@ -1830,6 +1845,9 @@ if __name__ == "__main__":
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
       loadFlights();
       initGlobe();
       renderFlightsList();
