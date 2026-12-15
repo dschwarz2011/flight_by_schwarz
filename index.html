@@ -575,6 +575,159 @@
     };
 
     const OURAIRPORTS_CSV_URL = 'https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv';
+    const OPENFLIGHTS_ROUTES_URL = 'https://raw.githubusercontent.com/jpatokal/openflights/master/data/routes.dat';
+
+    const OPENFLIGHTS_PLANES_URL = 'https://raw.githubusercontent.com/jpatokal/openflights/master/data/planes.dat';
+
+    // Dynamic maps populated from OpenFlights planes.dat (IATA/ICAO -> full aircraft Name)
+    let openFlightsEquipByCode = new Map();
+    let openFlightsPlanesLoaded = false;
+
+    async function loadOpenFlightsPlanes() {
+      if (openFlightsPlanesLoaded) return;
+      try {
+        const res = await fetch(OPENFLIGHTS_PLANES_URL, { cache: 'default' });
+        if (!res.ok) return;
+        const raw = await res.text();
+        const lines = splitLines(raw).filter(Boolean);
+        const map = new Map();
+
+        // OpenFlights planes.dat columns: Name, IATA code, ICAO code
+        for (let i = 0; i < lines.length; i++) {
+          const cols = splitCsvLine(lines[i]);
+          if (cols.length < 2) continue;
+          const planeName = (cols[0] || '').trim();
+          const iataCode = (cols[1] || '').trim().toUpperCase();
+          const icaoCode = cols.length >= 3 ? (cols[2] || '').trim().toUpperCase() : '';
+          if (!planeName || planeName === '\\N') continue;
+
+          if (iataCode && iataCode !== '\\N' && !map.has(iataCode)) {
+            map.set(iataCode, planeName);
+          }
+          if (icaoCode && icaoCode !== '\\N' && !map.has(icaoCode)) {
+            map.set(icaoCode, planeName);
+          }
+        }
+
+        openFlightsEquipByCode = map;
+        openFlightsPlanesLoaded = true;
+      } catch (err) {
+        console.warn('OpenFlights planes load skipped:', err);
+      }
+    }
+
+    // Index: `${airline}|${orig}` -> array of { airline, orig, dest, stops, equip }
+    let openFlightsRouteIndex = new Map();
+    let openFlightsRoutesLoaded = false;
+
+    async function loadOpenFlightsRoutes() {
+      if (openFlightsRoutesLoaded) return;
+      try {
+        const res = await fetch(OPENFLIGHTS_ROUTES_URL, { cache: 'default' });
+        if (!res.ok) return;
+        const raw = await res.text();
+        const lines = splitLines(raw).filter(Boolean);
+        const idx = new Map();
+
+        for (let i = 0; i < lines.length; i++) {
+          const cols = splitCsvLine(lines[i]);
+          if (cols.length < 8) continue;
+          const airline = (cols[0] || '').trim().toUpperCase();
+          const orig = (cols[2] || '').trim().toUpperCase();
+          const dest = (cols[4] || '').trim().toUpperCase();
+          if (!/^[A-Z0-9]{2,3}$/.test(airline) || !/^[A-Z]{3}$/.test(orig) || !/^[A-Z]{3}$/.test(dest)) continue;
+          const stops = parseInt((cols[7] || '0').trim(), 10) || 0;
+          const equip = (cols[8] || '').trim();
+          const key = `${airline}|${orig}`;
+          if (!idx.has(key)) idx.set(key, []);
+          idx.get(key).push({ airline, orig, dest, stops, equip });
+        }
+
+        openFlightsRouteIndex = idx;
+        openFlightsRoutesLoaded = true;
+      } catch (err) {
+        console.warn('OpenFlights routes load skipped:', err);
+      }
+    }
+
+    function formatEquipLabel(equipStr) {
+      if (!equipStr) return '';
+      const tokens = equipStr.trim().split(/\s+/).filter(Boolean);
+      for (const tok of tokens) {
+        const up = tok.toUpperCase();
+        if (openFlightsEquipByCode.has(up)) {
+          return openFlightsEquipByCode.get(up);
+        }
+      }
+      return tokens[0];
+    }
+
+    async function lookupOpenFlightsRoute() {
+      const form = document.getElementById('manual-flight-form');
+      const statusEl = document.getElementById('openflights-lookup-status');
+      if (!form || !statusEl) return;
+
+      if (!openFlightsRoutesLoaded || !openFlightsPlanesLoaded) {
+        statusEl.textContent = 'Loading OpenFlights routes & aircraft directory...';
+        await Promise.all([loadOpenFlightsRoutes(), loadOpenFlightsPlanes()]);
+      }
+
+      const rawFn = (form.elements.flightNo?.value || '').trim().toUpperCase();
+      const origInput = (form.elements.orig?.value || '').trim().toUpperCase();
+      const destInput = (form.elements.dest?.value || '').trim().toUpperCase();
+      const carrierMatch = rawFn.match(/^([A-Z]{2})/);
+      const carrier = carrierMatch ? carrierMatch[1] : '';
+
+      let matches = [];
+      if (carrier && origInput && destInput) {
+        matches = (openFlightsRouteIndex.get(`${carrier}|${origInput}`) || []).filter(r => r.dest === destInput);
+      }
+      if (!matches.length && carrier && origInput) {
+        matches = openFlightsRouteIndex.get(`${carrier}|${origInput}`) || [];
+      }
+      if (!matches.length && origInput && destInput) {
+        for (const list of openFlightsRouteIndex.values()) {
+          for (const r of list) {
+            if (r.orig === origInput && r.dest === destInput) {
+              matches.push(r);
+              if (matches.length >= 12) break;
+            }
+          }
+          if (matches.length >= 12) break;
+        }
+      }
+      if (!matches.length && carrier && !origInput) {
+        for (const [k, list] of openFlightsRouteIndex.entries()) {
+          if (k.startsWith(carrier + '|')) {
+            matches.push(...list);
+            if (matches.length >= 12) break;
+          }
+        }
+      }
+
+      if (!matches.length) {
+        statusEl.textContent = `No OpenFlights route match found for ${carrier || ''} ${origInput || ''} → ${destInput || ''}. You can still save manually.`;
+        return;
+      }
+
+      const best = matches.find(r => (!destInput || r.dest === destInput)) || matches[0];
+      if (!destInput && best.dest && form.elements.dest) {
+        form.elements.dest.value = best.dest;
+      }
+      if (!origInput && best.orig && form.elements.orig) {
+        form.elements.orig.value = best.orig;
+      }
+      const mappedAircraft = formatEquipLabel(best.equip);
+      if (mappedAircraft && form.elements.aircraft) {
+        form.elements.aircraft.value = mappedAircraft;
+      }
+
+      const destList = Array.from(new Set(matches.map(r => r.dest))).slice(0, 6).join(', ');
+      statusEl.textContent =
+        `OpenFlights match: ${best.airline} ${best.orig} → ${best.dest}` +
+        (mappedAircraft ? ` · ${mappedAircraft}` : '') +
+        (destList ? ` · Known dests from ${best.orig}: ${destList}` : '');
+    }
     const STORAGE_KEY = 'flight_by_schwarz_clean_v1';
     const GIST_CFG_KEY = 'flight_by_schwarz_gist_cfg_v1';
     const GIST_FILENAME = 'flight-by-schwarz-db.json';
@@ -2588,11 +2741,25 @@
     }
 
     function openManualFlightForm(prefillCode = '', preset = {}) {
+      loadOpenFlightsRoutes();
+      loadOpenFlightsPlanes();
       openModal(`
-        <form onsubmit="submitManualFlight(event)" class="space-y-3.5">
+        <form id="manual-flight-form" onsubmit="submitManualFlight(event)" class="space-y-3.5">
           <div class="flex items-center justify-between">
-            <h2 class="text-lg font-bold text-white">Add Flight</h2>
-            <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+            <div>
+              <h2 class="text-lg font-bold text-white">Add Flight</h2>
+              <p class="text-[11px] text-white/50">Free OpenFlights route & equipment lookup (no API key)</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="lookupOpenFlightsRoute()"
+                class="px-2.5 py-1.5 rounded-xl bg-periwinkle/20 hover:bg-periwinkle/30 text-[#9CA3FF] text-xs font-bold transition">
+                Lookup Route
+              </button>
+              <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+            </div>
+          </div>
+          <div id="openflights-lookup-status" class="text-[11px] text-white/55 bg-[#18181D] px-3 py-2 rounded-xl border border-white/[0.06]">
+            Enter airline/flight # + origin (or origin + destination) and tap <strong>Lookup Route</strong> to fill destination & typical aircraft.
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
@@ -2734,7 +2901,17 @@
           </div>
 
           <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-2.5">
-            <div class="text-sm font-bold text-white">2. Paste Airline Confirmation Email</div>
+            <div class="text-sm font-bold text-white">2. Import Screenshot / Boarding Pass Image</div>
+            <p class="text-xs text-white/60">Runs client-side OCR (Tesseract.js) in your browser on PNG/JPG screenshots and fills the extracted text so you can review or log it.</p>
+            <label class="block w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-center text-xs font-bold text-white cursor-pointer transition">
+              Choose Screenshot Image (PNG / JPG / WEBP)
+              <input type="file" accept="image/*" onchange="handleScreenshotOcrUpload(event)" class="hidden" />
+            </label>
+            <div id="screenshot-ocr-status" class="text-[11px] text-white/55"></div>
+          </div>
+
+          <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-2.5">
+            <div class="text-sm font-bold text-white">3. Paste Airline Confirmation Email or OCR Text</div>
             <textarea id="email-raw-input" rows="4" placeholder="Paste confirmation text (e.g., United UA 1492 IAH to EWR on 2026-10-27)..."
               class="w-full bg-[#111114] text-white text-xs p-3 rounded-xl border border-white/10 outline-none"></textarea>
             <button onclick="parsePastedEmail()" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">
@@ -2991,6 +3168,62 @@
         }
       };
       reader.readAsText(file);
+    }
+
+    async function ensureTesseractLoaded() {
+      if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+        return window.Tesseract;
+      }
+      await new Promise((resolve, reject) => {
+        const existing = document.querySelector('script[data-tesseract-cdn="1"]');
+        if (existing) {
+          existing.addEventListener('load', () => resolve(), { once: true });
+          existing.addEventListener('error', () => reject(new Error('Failed to load Tesseract.js')), { once: true });
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.async = true;
+        script.dataset.tesseractCdn = '1';
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error('Failed to load Tesseract.js from CDN'));
+        document.head.appendChild(script);
+      });
+      return window.Tesseract;
+    }
+
+    async function handleScreenshotOcrUpload(e) {
+      const file = e.target.files?.[0];
+      const statusEl = document.getElementById('screenshot-ocr-status');
+      const textareaEl = document.getElementById('email-raw-input');
+      if (!file) return;
+
+      try {
+        if (statusEl) statusEl.textContent = `Reading ${file.name} via browser OCR...`;
+        const Tess = await ensureTesseractLoaded();
+        const result = await Tess.recognize(file, 'eng', {
+          logger: m => {
+            if (statusEl && m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+              statusEl.textContent = `Recognizing text: ${Math.round(m.progress * 100)}%...`;
+            }
+          }
+        });
+        const extracted = (result?.data?.text || '').trim();
+        if (!extracted) {
+          if (statusEl) statusEl.textContent = 'No text detected in screenshot. Try a clearer or cropped image.';
+          showToast('No text found in screenshot');
+          return;
+        }
+        if (textareaEl) {
+          textareaEl.value = extracted;
+        }
+        if (statusEl) statusEl.textContent = `Extracted ${extracted.length} chars into box below — review and click "Extract & Log Flight".`;
+        showToast('Screenshot text extracted');
+      } catch (err) {
+        console.error('Screenshot OCR error:', err);
+        if (statusEl) statusEl.textContent = `OCR failed: ${err.message}`;
+        showToast('Could not read screenshot image');
+      }
     }
 
     function parsePastedEmail() {
