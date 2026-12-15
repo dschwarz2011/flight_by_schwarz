@@ -1,0 +1,299 @@
+name: Gmail Flight Sync to Gist
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gmail-flight-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-flights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Gmail & HTTP dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install google-api-python-client google-auth requests
+
+      - name: Sync new flight confirmation emails to GitHub Gists
+        env:
+          GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+          GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          GMAIL_REFRESH_TOKEN_BRITTANY: ${{ secrets.GMAIL_REFRESH_TOKEN_BRITTANY }}
+          GIST_ID_BRITTANY: ${{ secrets.GIST_ID_BRITTANY }}
+          INITIAL_CUTOFF_EPOCH: ${{ vars.GMAIL_SYNC_CUTOFF_EPOCH }}
+        run: |
+          python - <<'EOF'
+          import base64
+          import datetime as dt
+          import json
+          import math
+          import os
+          import re
+          import urllib.request
+          from google.auth.transport.requests import Request
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+
+          GIST_FILENAME = "flight-by-schwarz-db.json"
+          DEFAULT_THREE_DAYS_AGO_EPOCH = 1797094380  # 2026-12-12 10:53:00 CST
+
+          ALLOWED_AIRLINE_DOMAINS = (
+              "ryanair.com",
+              "vueling.com",
+              "volotea.com",
+              "easyjet.com",
+              "aa.com",
+              "alaskaair.com",
+              "united.com",
+              "delta.com",
+              "southwest.com",
+              "airfrance.com",
+              "klm.com",
+              "iberia.com",
+          )
+
+          AIRPORT_COORDS = {
+              "IAH": (29.9902, -95.3368, "Houston"),
+              "HOU": (29.6454, -95.2789, "Houston"),
+              "DEN": (39.8561, -104.6737, "Denver"),
+              "DFW": (32.8998, -97.0403, "Dallas"),
+              "LAX": (33.9416, -118.4085, "Los Angeles"),
+              "SFO": (37.6213, -122.3790, "San Francisco"),
+              "SEA": (47.4502, -122.3088, "Seattle"),
+              "JFK": (40.6413, -73.7781, "New York"),
+              "EWR": (40.6895, -74.1745, "Newark"),
+              "LGA": (40.7769, -73.8740, "New York"),
+              "MAD": (40.4983, -3.5676, "Madrid"),
+              "BCN": (41.2974, 2.0833, "Barcelona"),
+              "CDG": (49.0097, 2.5479, "Paris"),
+              "AMS": (52.3105, 4.7683, "Amsterdam"),
+              "LHR": (51.4700, -0.4543, "London"),
+              "LGW": (51.1537, -0.1821, "London"),
+              "MAN": (53.3537, -2.2750, "Manchester"),
+              "LPA": (27.9319, -15.3866, "Las Palmas"),
+              "ACE": (28.9455, -13.6052, "Arrecife"),
+              "FUE": (28.4527, -13.8638, "Puerto del Rosario"),
+              "FCO": (41.8003, 12.2389, "Rome"),
+              "MXP": (45.6301, 8.7231, "Milan"),
+              "LIS": (38.7742, -9.1342, "Lisbon"),
+              "DUB": (53.4264, -6.2499, "Dublin"),
+          }
+
+          def haversine_miles(lat1, lon1, lat2, lon2):
+              r = 3958.8
+              p1, p2 = math.radians(lat1), math.radians(lat2)
+              dp = math.radians(lat2 - lat1)
+              dl = math.radians(lon2 - lon1)
+              a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+              return round(r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)))
+
+          def get_gmail_service(refresh_token):
+              creds = Credentials(
+                  token=None,
+                  refresh_token=refresh_token.strip(),
+                  token_uri="https://oauth2.googleapis.com/token",
+                  client_id=os.environ["GMAIL_CLIENT_ID"].strip(),
+                  client_secret=os.environ["GMAIL_CLIENT_SECRET"].strip(),
+                  scopes=["https://www.googleapis.com/auth/gmail.readonly"],
+              )
+              creds.refresh(Request())
+              return build("gmail", "v1", credentials=creds, cache_discovery=False)
+
+          def get_header(headers, name):
+              for h in headers or []:
+                  if h.get("name", "").lower() == name.lower():
+                      return h.get("value", "")
+              return ""
+
+          def extract_text(payload):
+              parts_text = []
+              def walk(part):
+                  mime = part.get("mimeType", "")
+                  data = part.get("body", {}).get("data")
+                  if data and ("text/plain" in mime or "text/html" in mime):
+                      decoded = base64.urlsafe_b64decode(data).decode("utf-8", errors="ignore")
+                      clean = re.sub(r"<[^>]+>", " ", decoded)
+                      parts_text.append(re.sub(r"\s+", " ", clean))
+                  for child in part.get("parts", []) or []:
+                      walk(child)
+              walk(payload or {})
+              return "\n".join(parts_text)
+
+          def fetch_gist_state(gist_id, gh_pat):
+              req = urllib.request.Request(
+                  f"https://api.github.com/gists/{gist_id.strip()}",
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {gh_pat.strip()}",
+                      "X-GitHub-Api-Version": "2026-03-10",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  data = json.loads(resp.read().decode("utf-8"))
+              file_obj = data.get("files", {}).get(GIST_FILENAME) or next(iter(data.get("files", {}).values()), None)
+              if not file_obj or not file_obj.get("content"):
+                  raise RuntimeError(f"Gist {gist_id} missing {GIST_FILENAME} content; aborting safe patch.")
+              parsed = json.loads(file_obj["content"])
+              if isinstance(parsed, dict):
+                  existing = parsed.get("flights", [])
+                  last_synced_epoch = parsed.get("gmailLastSyncedEpoch")
+              elif isinstance(parsed, list):
+                  existing = parsed
+                  last_synced_epoch = None
+              else:
+                  raise RuntimeError(f"Unexpected JSON structure in Gist {gist_id}; aborting safe patch.")
+              if not isinstance(existing, list):
+                  raise RuntimeError(f"Gist {gist_id} flights field is not a list; aborting safe patch.")
+              return existing, last_synced_epoch
+
+          def patch_gist_state(gist_id, gh_pat, original_count, all_flights, new_epoch):
+              # Guardrail: never write a smaller flights list than what we read from the Gist
+              if len(all_flights) < original_count:
+                  raise RuntimeError(
+                      f"Refusing to patch Gist {gist_id}: merged count ({len(all_flights)}) < existing ({original_count})."
+                  )
+              body = json.dumps({
+                  "files": {
+                      GIST_FILENAME: {
+                          "content": json.dumps({
+                              "updatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
+                              "gmailLastSyncedEpoch": new_epoch,
+                              "count": len(all_flights),
+                              "flights": all_flights,
+                          }, indent=2)
+                      }
+                  }
+              }).encode("utf-8")
+              req = urllib.request.Request(
+                  f"https://api.github.com/gists/{gist_id.strip()}",
+                  data=body,
+                  method="PATCH",
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {gh_pat.strip()}",
+                      "X-GitHub-Api-Version": "2026-03-10",
+                      "Content-Type": "application/json",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  resp.read()
+
+          def sync_account(label_name, refresh_token, gist_id, gh_pat):
+              if not refresh_token or not gist_id:
+                  print(f"[{label_name}] Skipped: missing refresh token or Gist ID.")
+                  return
+
+              existing_flights, last_synced_epoch = fetch_gist_state(gist_id, gh_pat)
+              original_count = len(existing_flights)
+              run_start_epoch = int(dt.datetime.now(dt.timezone.utc).timestamp())
+
+              if last_synced_epoch is not None:
+                  cutoff_epoch = int(last_synced_epoch)
+              elif os.environ.get("INITIAL_CUTOFF_EPOCH", "").strip().isdigit():
+                  cutoff_epoch = int(os.environ["INITIAL_CUTOFF_EPOCH"].strip())
+              else:
+                  cutoff_epoch = DEFAULT_THREE_DAYS_AGO_EPOCH
+
+              service = get_gmail_service(refresh_token)
+              domain_clause = " OR ".join(ALLOWED_AIRLINE_DOMAINS)
+              query = f"from:({domain_clause}) after:{cutoff_epoch}"
+              res = service.users().messages().list(userId="me", q=query, maxResults=25).execute()
+              messages = res.get("messages", [])
+
+              seen_keys = {
+                  f"{f.get('date','')}|{f.get('flightNo','')}|{f.get('orig','')}|{f.get('dest','')}"
+                  for f in existing_flights
+              }
+
+              today_str = dt.date.today().isoformat()
+              added = 0
+              max_msg_epoch = cutoff_epoch
+              merged_flights = list(existing_flights)
+
+              for m in messages:
+                  msg = service.users().messages().get(userId="me", id=m["id"], format="full").execute()
+                  internal_ms = int(msg.get("internalDate", "0") or "0")
+                  msg_epoch = internal_ms // 1000
+                  if msg_epoch > max_msg_epoch:
+                      max_msg_epoch = msg_epoch
+
+                  payload = msg.get("payload") or {}
+                  from_header = get_header(payload.get("headers"), "From").lower()
+                  if not any(dom in from_header for dom in ALLOWED_AIRLINE_DOMAINS):
+                      continue
+
+                  text = extract_text(payload)
+                  if re.search(r"\b(ferry|train|rail|eurostar|renfe)\b", text, re.I) and not re.search(r"\b(flight|boarding pass|gate)\b", text, re.I):
+                      continue
+
+                  fn_match = re.search(r"\b([A-Z]{2})\s?(\d{1,4})\b", text)
+                  iata_tokens = [c for c in re.findall(r"\b[A-Z]{3}\b", text) if c in AIRPORT_COORDS]
+                  date_match = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
+
+                  if fn_match and len(iata_tokens) >= 2:
+                      flight_no = f"{fn_match.group(1)}{fn_match.group(2)}"
+                      orig, dest = iata_tokens[0], iata_tokens[1]
+                      if orig == dest:
+                          continue
+                      flight_date = date_match.group(1) if date_match else today_str
+                      dedup_key = f"{flight_date}|{flight_no}|{orig}|{dest}"
+                      if dedup_key in seen_keys:
+                          continue
+                      seen_keys.add(dedup_key)
+
+                      o_lat, o_lon, o_city = AIRPORT_COORDS[orig]
+                      d_lat, d_lon, d_city = AIRPORT_COORDS[dest]
+                      dist = haversine_miles(o_lat, o_lon, d_lat, d_lon)
+
+                      merged_flights.insert(0, {
+                          "id": f"gm-{m['id']}-{added}",
+                          "tripId": f"trip-gm-{m['id']}",
+                          "tripTitle": f"{o_city} → {d_city}",
+                          "date": flight_date,
+                          "airline": flight_no[:2],
+                          "airlineName": flight_no[:2],
+                          "flightNo": flight_no,
+                          "orig": orig,
+                          "dest": dest,
+                          "depTime": "10:00 AM",
+                          "arrTime": "1:00 PM",
+                          "dayOffset": 0,
+                          "status": "Active" if flight_date > today_str else "Finished",
+                          "statusLabel": "On time",
+                          "cabinClass": "Economy",
+                          "aircraft": "",
+                          "seat": "",
+                          "pnr": "",
+                          "distanceMi": dist,
+                          "durationMin": round((dist / 490) * 60) + 30,
+                      })
+                      added += 1
+
+              next_epoch = max(max_msg_epoch, run_start_epoch)
+              if added > 0 or last_synced_epoch is None:
+                  patch_gist_state(gist_id, gh_pat, original_count, merged_flights, next_epoch)
+              print(f"[{label_name}] Cutoff={cutoff_epoch}; msgs={len(messages)}; added={added}; total={len(merged_flights)}; next_epoch={next_epoch}.")
+
+          gh_pat = os.environ["GH_PAT"]
+          sync_account("Dmitriy", os.environ.get("GMAIL_REFRESH_TOKEN", ""), os.environ.get("GIST_ID", ""), gh_pat)
+          sync_account("Brittany", os.environ.get("GMAIL_REFRESH_TOKEN_BRITTANY", ""), os.environ.get("GIST_ID_BRITTANY", ""), gh_pat)
+          EOF
