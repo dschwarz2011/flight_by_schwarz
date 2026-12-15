@@ -55,6 +55,8 @@ jobs:
           DEFAULT_THREE_DAYS_AGO_EPOCH = 1797094380
           OURAIRPORTS_CSV_URL = "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv"
           OPENFLIGHTS_AIRLINES_URL = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat"
+          OPENFLIGHTS_ROUTES_URL = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/routes.dat"
+          OPENFLIGHTS_PLANES_URL = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/planes.dat"
 
           NON_FLIGHT_PREFIXES = {
               "USD", "EUR", "GBP", "CAD", "AUD", "CHF", "JPY", "MXN",
@@ -141,6 +143,38 @@ jobs:
                   raise RuntimeError("Dynamic airline load returned empty airline map; aborting sync.")
               return name_to_iata, iata_to_names
 
+          def load_openflights_backup():
+              planes = {}
+              try:
+                  req = urllib.request.Request(OPENFLIGHTS_PLANES_URL, headers={"User-Agent": "FlightBySchwarzSync/1.0"})
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      raw = resp.read().decode("utf-8", errors="ignore")
+                  for row in csv.reader(io.StringIO(raw)):
+                      if len(row) >= 2 and row[0].strip() and row[0].strip() != "\\N":
+                          code = row[1].strip().upper()
+                          if code and code != "\\N" and code not in planes:
+                              planes[code] = row[0].strip()
+              except Exception:
+                  pass
+
+              routes = {}
+              try:
+                  req = urllib.request.Request(OPENFLIGHTS_ROUTES_URL, headers={"User-Agent": "FlightBySchwarzSync/1.0"})
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      raw = resp.read().decode("utf-8", errors="ignore")
+                  for row in csv.reader(io.StringIO(raw)):
+                      if len(row) >= 9:
+                          al = row[0].strip().upper()
+                          o = row[2].strip().upper()
+                          d = row[4].strip().upper()
+                          eq = row[8].strip()
+                          if len(al) == 2 and len(o) == 3 and len(d) == 3:
+                              routes.setdefault(f"{al}|{o}|{d}", []).append(eq)
+              except Exception:
+                  pass
+
+              return planes, routes
+
           def haversine_miles(lat1, lon1, lat2, lon2):
               r = 3958.8
               p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -148,6 +182,78 @@ jobs:
               dl = math.radians(lon2 - lon1)
               a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
               return round(r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)))
+
+          def normalize_time_token(raw_token):
+              if not raw_token:
+                  return None
+              s = raw_token.strip().upper()
+              m12 = re.match(r"^(\d{1,2}):(\d{2})\s*(AM|PM)$", s)
+              if m12:
+                  hh = int(m12.group(1))
+                  mm = m12.group(2)
+                  ampm = m12.group(3)
+                  if 1 <= hh <= 12:
+                      return f"{hh}:{mm} {ampm}"
+              m24 = re.match(r"^([01]?\d|2[0-3]):([0-5]\d)$", s)
+              if m24:
+                  hh24 = int(m24.group(1))
+                  mm = m24.group(2)
+                  ampm = "PM" if hh24 >= 12 else "AM"
+                  hh12 = hh24 % 12 or 12
+                  return f"{hh12}:{mm} {ampm}"
+              return None
+
+          def extract_flight_times(text, dist_mi):
+              # 1. Explicit Departs / Arrives labels (handles "Departs: 03:00PM", "Arrives: 04:25PM", etc.)
+              dep_match = re.search(
+                  r"\b(?:departs?|departing|dep(?:arture)?)\s*[:\-]?\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?)\b",
+                  text,
+                  re.I,
+              )
+              arr_match = re.search(
+                  r"\b(?:arrives?|arriving|arr(?:ival)?)\s*[:\-]?\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?)\b",
+                  text,
+                  re.I,
+              )
+
+              dep_norm = normalize_time_token(dep_match.group(1)) if dep_match else None
+              arr_norm = normalize_time_token(arr_match.group(1)) if arr_match else None
+
+              # 2. Fallback to any clock times appearing in the email text
+              if not dep_norm or not arr_norm:
+                  found_clocks = []
+                  for m in re.finditer(r"\b(\d{1,2}:\d{2})\s*(AM|PM)\b", text, re.I):
+                      tok = normalize_time_token(f"{m.group(1)} {m.group(2)}")
+                      if tok and tok not in found_clocks:
+                          found_clocks.append(tok)
+                  if not found_clocks:
+                      for m in re.finditer(r"\b([01]?\d|2[0-3]):([0-5]\d)\b", text):
+                          tok = normalize_time_token(f"{m.group(1)}:{m.group(2)}")
+                          if tok and tok not in found_clocks:
+                              found_clocks.append(tok)
+
+                  if not dep_norm and len(found_clocks) >= 1:
+                      dep_norm = found_clocks[0]
+                  if not arr_norm and len(found_clocks) >= 2:
+                      arr_norm = found_clocks[1]
+
+              est_dur = max(35, round((dist_mi / 490) * 60) + 30)
+              if dep_norm and not arr_norm:
+                  m = re.match(r"^(\d{1,2}):(\d{2})\s*(AM|PM)$", dep_norm)
+                  if m:
+                      hh = int(m.group(1)) % 12 + (12 if m.group(3) == "PM" else 0)
+                      total_min = hh * 60 + int(m.group(2)) + est_dur
+                      a_hh24 = (total_min // 60) % 24
+                      a_mm = f"{total_min % 60:02d}"
+                      a_ampm = "PM" if a_hh24 >= 12 else "AM"
+                      a_hh12 = a_hh24 % 12 or 12
+                      arr_norm = f"{a_hh12}:{a_mm} {a_ampm}"
+
+              return (
+                  dep_norm or "10:00 AM",
+                  arr_norm or "1:00 PM",
+                  est_dur,
+              )
 
           def has_confirmation_code(text):
               patterns = (
@@ -346,7 +452,7 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as resp:
                   resp.read()
 
-          def sync_account(label_name, refresh_token, gist_id, gh_pat, airport_coords, airline_codes, iata_to_names, sync_label):
+          def sync_account(label_name, refresh_token, gist_id, gh_pat, airport_coords, airline_codes, iata_to_names, planes_map, routes_map, sync_label):
               if not refresh_token or not gist_id:
                   print(f"[{label_name}] Skipped: missing refresh token or Gist ID.")
                   return
@@ -413,6 +519,16 @@ jobs:
                       o_lat, o_lon, o_city = airport_coords[orig]
                       d_lat, d_lon, d_city = airport_coords[dest]
                       dist = haversine_miles(o_lat, o_lon, d_lat, d_lon)
+                      dep_time, arr_time, dur_min = extract_flight_times(text, dist)
+
+                      aircraft_name = ""
+                      for eq_list in routes_map.get(f"{carrier_code}|{orig}|{dest}", []):
+                          for tok in eq_list.split():
+                              if tok.upper() in planes_map:
+                                  aircraft_name = planes_map[tok.upper()]
+                                  break
+                          if aircraft_name:
+                              break
 
                       merged_flights.insert(0, {
                           "id": f"gm-{m['id']}-{added}",
@@ -424,17 +540,17 @@ jobs:
                           "flightNo": flight_no,
                           "orig": orig,
                           "dest": dest,
-                          "depTime": "10:00 AM",
-                          "arrTime": "1:00 PM",
+                          "depTime": dep_time,
+                          "arrTime": arr_time,
                           "dayOffset": 0,
                           "status": "Active" if flight_date > today_str else "Finished",
                           "statusLabel": "On time",
                           "cabinClass": "Economy",
-                          "aircraft": "",
+                          "aircraft": aircraft_name,
                           "seat": "",
                           "pnr": "",
                           "distanceMi": dist,
-                          "durationMin": round((dist / 490) * 60) + 30,
+                          "durationMin": dur_min,
                       })
                       added += 1
 
@@ -448,12 +564,13 @@ jobs:
 
           airport_coords = load_airport_coords()
           airline_codes, iata_to_names = load_airline_codes()
+          planes_map, routes_map = load_openflights_backup()
           sync_label = os.environ.get("GMAIL_SYNC_LABEL", "FlightSync").strip() or "FlightSync"
           print(
               f"Loaded {len(airport_coords)} airports and {len(airline_codes)} airline codes; "
               f"querying label:{sync_label}."
           )
           gh_pat = os.environ["GH_PAT"]
-          sync_account("Dmitriy", os.environ.get("GMAIL_REFRESH_TOKEN", ""), os.environ.get("GIST_ID", ""), gh_pat, airport_coords, airline_codes, iata_to_names, sync_label)
-          sync_account("Brittany", os.environ.get("GMAIL_REFRESH_TOKEN_BRITTANY", ""), os.environ.get("GIST_ID_BRITTANY", ""), gh_pat, airport_coords, airline_codes, iata_to_names, sync_label)
+          sync_account("Dmitriy", os.environ.get("GMAIL_REFRESH_TOKEN", ""), os.environ.get("GIST_ID", ""), gh_pat, airport_coords, airline_codes, iata_to_names, planes_map, routes_map, sync_label)
+          sync_account("Brittany", os.environ.get("GMAIL_REFRESH_TOKEN_BRITTANY", ""), os.environ.get("GIST_ID_BRITTANY", ""), gh_pat, airport_coords, airline_codes, iata_to_names, planes_map, routes_map, sync_label)
           EOF

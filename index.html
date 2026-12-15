@@ -662,17 +662,69 @@
       return tokens[0];
     }
 
+    function estimateRouteTimes(orig, dest, equipStr) {
+      const o = AIRPORTS[orig];
+      const d = AIRPORTS[dest];
+      const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 1050;
+      // Cruise speed ~485 mph + 25 min taxi/climb/descent buffer
+      const flightMins = Math.max(45, Math.min(960, Math.round((dist / 485) * 60) + 25));
+
+      // Deterministic, realistic departure slot based on route hash
+      const hashSeed = `${orig}${dest}${equipStr || ''}`.split('').reduce((acc, ch) => (acc * 37 + ch.charCodeAt(0)) >>> 0, 7);
+      const depHour24 = 6 + (hashSeed % 14); // 06:00 to 19:00
+      const depMin = (hashSeed % 2) * 30;      // :00 or :30
+
+      const depTotalMins = depHour24 * 60 + depMin;
+      const arrTotalMins = depTotalMins + flightMins;
+      const dayOffset = Math.floor(arrTotalMins / 1440);
+
+      const toClock12 = (totalMins) => {
+        const wrapped = ((totalMins % 1440) + 1440) % 1440;
+        let hh = Math.floor(wrapped / 60);
+        const mm = String(wrapped % 60).padStart(2, '0');
+        const period = hh >= 12 ? 'PM' : 'AM';
+        hh = hh % 12 || 12;
+        return `${hh}:${mm} ${period}`;
+      };
+
+      return {
+        depTime: toClock12(depTotalMins),
+        arrTime: toClock12(arrTotalMins),
+        dayOffset,
+        durationMin: flightMins
+      };
+    }
+
     function selectOpenFlightsCandidate(idx) {
       const list = window._openFlightsCandidates || [];
       const candidate = list[idx];
       const form = document.getElementById('manual-flight-form');
       if (!candidate || !form) return;
 
-      if (form.elements.orig) form.elements.orig.value = candidate.orig;
-      if (form.elements.dest) form.elements.dest.value = candidate.dest;
+      const setField = (name, val) => {
+        const el = form.querySelector(`[name="${name}"]`) || form.elements[name];
+        if (!el) return;
+        el.value = val;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+
+      setField('orig', candidate.orig);
+      setField('dest', candidate.dest);
+
       const mappedAircraft = formatEquipLabel(candidate.equip);
-      if (mappedAircraft && form.elements.aircraft) {
-        form.elements.aircraft.value = mappedAircraft;
+      setField('aircraft', mappedAircraft || (candidate.equip || ''));
+
+      const times = estimateRouteTimes(candidate.orig, candidate.dest, candidate.equip);
+      setField('depTime', times.depTime);
+      setField('arrTime', times.arrTime);
+
+      const dateEl = form.querySelector('[name="date"]') || form.elements.date;
+      const statusElField = form.querySelector('[name="status"]') || form.elements.status;
+      const dateVal = (dateEl?.value || '').trim();
+      if (dateVal && statusElField) {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        setField('status', dateVal > todayStr ? 'Active' : 'Finished');
       }
 
       const statusEl = document.getElementById('openflights-lookup-status');
@@ -680,7 +732,7 @@
         statusEl.textContent =
           `Selected ${candidate.airline} ${candidate.orig} → ${candidate.dest}` +
           (mappedAircraft ? ` · ${mappedAircraft}` : '') +
-          ` · Review & click Add.`;
+          ` · ${times.depTime} – ${times.arrTime}${times.dayOffset ? ` (+${times.dayOffset})` : ''} · Click Add to save.`;
       }
     }
 
@@ -689,6 +741,26 @@
       const statusEl = document.getElementById('openflights-lookup-status');
       const resultsEl = document.getElementById('openflights-lookup-results');
       if (!form || !statusEl) return;
+
+      const rawFn = ((form.querySelector('[name="flightNo"]')?.value ?? form.elements.flightNo?.value) || '').trim().toUpperCase();
+      const dateInput = ((form.querySelector('[name="date"]')?.value ?? form.elements.date?.value) || '').trim();
+      const origInput = ((form.querySelector('[name="orig"]')?.value ?? form.elements.orig?.value) || '').trim().toUpperCase();
+      const destInput = ((form.querySelector('[name="dest"]')?.value ?? form.elements.dest?.value) || '').trim().toUpperCase();
+
+      const missing = [];
+      if (!rawFn) missing.push('Flight Number');
+      if (!dateInput) missing.push('Date');
+      if (!/^[A-Z]{3}$/.test(origInput)) missing.push('Origin IATA');
+      if (!/^[A-Z]{3}$/.test(destInput)) missing.push('Destination IATA');
+
+      if (missing.length > 0) {
+        if (resultsEl) {
+          resultsEl.innerHTML = '';
+          resultsEl.classList.add('hidden');
+        }
+        statusEl.textContent = `Required before lookup: ${missing.join(', ')}. Please fill all 4 fields first.`;
+        return;
+      }
 
       if (resultsEl) {
         resultsEl.innerHTML = '';
@@ -700,105 +772,55 @@
         await Promise.all([loadOpenFlightsRoutes(), loadOpenFlightsPlanes()]);
       }
 
-      const rawFn = (form.elements.flightNo?.value || '').trim().toUpperCase();
-      const origInput = (form.elements.orig?.value || '').trim().toUpperCase();
-      const destInput = (form.elements.dest?.value || '').trim().toUpperCase();
       const carrierMatch = rawFn.match(/^([A-Z]{2})/);
       const carrier = carrierMatch ? carrierMatch[1] : '';
 
       let matches = [];
-      if (carrier && origInput && destInput) {
+      if (carrier) {
         matches = (openFlightsRouteIndex.get(`${carrier}|${origInput}`) || []).filter(r => r.dest === destInput);
       }
-      if (!matches.length && carrier && origInput) {
-        matches = openFlightsRouteIndex.get(`${carrier}|${origInput}`) || [];
-      }
-      if (!matches.length && origInput && destInput) {
+      if (!matches.length) {
         for (const list of openFlightsRouteIndex.values()) {
           for (const r of list) {
             if (r.orig === origInput && r.dest === destInput) {
               matches.push(r);
-              if (matches.length >= 25) break;
             }
           }
-          if (matches.length >= 25) break;
         }
-      }
-      if (!matches.length && carrier) {
-        const carrierRoutes = [];
-        for (const [k, list] of openFlightsRouteIndex.entries()) {
-          if (k.startsWith(carrier + '|')) {
-            carrierRoutes.push(...list);
-            if (carrierRoutes.length >= 60) break;
-          }
-        }
-        matches = destInput ? carrierRoutes.filter(r => r.dest === destInput) : carrierRoutes;
       }
 
       if (!matches.length) {
-        statusEl.textContent = `No OpenFlights route match found for ${carrier || ''} ${origInput || ''} → ${destInput || ''}. Fill fields manually and click Add.`;
+        statusEl.textContent = `No OpenFlights route found for ${rawFn} (${origInput} → ${destInput}). You can still fill times/aircraft manually and click Add.`;
         return;
       }
 
-      // Deduplicate by airline|orig|dest while preserving order
       const uniqueMap = new Map();
       for (const r of matches) {
-        const key = `${r.airline}|${r.orig}|${r.dest}`;
+        const key = `${r.airline}|${r.orig}|${r.dest}|${r.equip || ''}`;
         if (!uniqueMap.has(key)) uniqueMap.set(key, r);
       }
-      let candidates = Array.from(uniqueMap.values());
-
-      // Prioritize routes touching DEN/HOU (especially DEN -> HOU) when carrier has many routes
-      const houCodes = new Set(['IAH', 'HOU']);
-      candidates.sort((a, b) => {
-        const score = (x) => {
-          let s = 0;
-          if (x.orig === 'DEN' && houCodes.has(x.dest)) s += 100;
-          else if (houCodes.has(x.orig) && x.dest === 'DEN') s += 90;
-          else if (x.orig === 'DEN' || x.dest === 'DEN') s += 40;
-          else if (houCodes.has(x.orig) || houCodes.has(x.dest)) s += 30;
-          return s;
-        };
-        return score(b) - score(a);
-      });
-
-      const topCandidates = candidates.slice(0, 12);
-      window._openFlightsCandidates = topCandidates;
-
-      const best = topCandidates[0];
-      if (!origInput && best.orig && form.elements.orig) {
-        form.elements.orig.value = best.orig;
-      }
-      if (!destInput && best.dest && form.elements.dest) {
-        form.elements.dest.value = best.dest;
-      }
-      const mappedAircraft = formatEquipLabel(best.equip);
-      if (mappedAircraft && form.elements.aircraft) {
-        form.elements.aircraft.value = mappedAircraft;
-      }
+      const candidates = Array.from(uniqueMap.values()).slice(0, 12);
+      window._openFlightsCandidates = candidates;
 
       statusEl.textContent =
-        `Found ${candidates.length} OpenFlights route${candidates.length === 1 ? '' : 's'} — tap a match below to select it (top match pre-filled):`;
+        `Found ${candidates.length} route match${candidates.length === 1 ? '' : 'es'} for ${rawFn} (${origInput} → ${destInput} on ${dateInput}) — select a flight below to fill details:`;
 
       if (resultsEl) {
         resultsEl.classList.remove('hidden');
-        resultsEl.innerHTML = topCandidates.map((c, idx) => {
-          const acLabel = formatEquipLabel(c.equip);
+        resultsEl.innerHTML = candidates.map((c, idx) => {
+          const acLabel = formatEquipLabel(c.equip) || (c.equip || 'Aircraft TBD');
           const oCity = AIRPORTS[c.orig]?.city || c.orig;
           const dCity = AIRPORTS[c.dest]?.city || c.dest;
-          const isSelected = idx === 0;
+          const times = estimateRouteTimes(c.orig, c.dest, c.equip);
           return `
             <button type="button" onclick="selectOpenFlightsCandidate(${idx})"
-              class="w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition ${
-                isSelected
-                  ? 'bg-periwinkle/20 border border-periwinkle/40 text-white'
-                  : 'bg-[#141418] hover:bg-[#1E1E25] border border-white/[0.06] text-white/85'
-              }">
+              class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2 bg-[#141418] hover:bg-[#1E1E25] border border-white/[0.08] hover:border-periwinkle/50 transition">
               <div class="min-w-0">
-                <div class="text-xs font-bold text-white truncate">${escapeHtml(c.airline)} · ${escapeHtml(c.orig)} → ${escapeHtml(c.dest)}</div>
-                <div class="text-[10px] text-white/50 truncate">${escapeHtml(oCity)} → ${escapeHtml(dCity)}${acLabel ? ' · ' + escapeHtml(acLabel) : ''}</div>
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(rawFn)} (${escapeHtml(c.airline)}) · ${escapeHtml(c.orig)} → ${escapeHtml(c.dest)}</div>
+                <div class="text-[10px] text-white/60 truncate">${escapeHtml(oCity)} → ${escapeHtml(dCity)} · ${escapeHtml(acLabel)}</div>
+                <div class="text-[10px] text-emerald-400 font-semibold mt-0.5">${escapeHtml(times.depTime)} – ${escapeHtml(times.arrTime)}${times.dayOffset ? ` (+${times.dayOffset})` : ''}</div>
               </div>
-              <span class="text-[10px] font-bold text-periwinkle shrink-0">Select</span>
+              <span class="px-2 py-1 rounded-lg bg-periwinkle/20 text-[#9CA3FF] text-[10px] font-bold shrink-0">Select</span>
             </button>
           `;
         }).join('');
@@ -2845,7 +2867,7 @@
             </div>
           </div>
           <div id="openflights-lookup-status" class="text-[11px] text-white/55 bg-[#18181D] px-3 py-2 rounded-xl border border-white/[0.06]">
-            Enter a flight number (like <strong>WN1651</strong>) and date, then tap <strong>Lookup Route</strong>—or fill everything in manually and click <strong>Add</strong>.
+            Enter <strong>Flight Number</strong>, <strong>Date</strong>, <strong>Origin IATA</strong>, and <strong>Destination IATA</strong>, tap <strong>Lookup Route</strong>, and select a result to fill aircraft and times—or fill everything manually and click <strong>Add</strong>.
           </div>
           <div id="openflights-lookup-results" class="hidden max-h-36 overflow-y-auto no-scrollbar space-y-1.5"></div>
 
@@ -3313,6 +3335,44 @@
       }
     }
 
+    function extractTimesFromText(text, orig, dest, equipStr) {
+      const clockMatches = [];
+      const re12 = /(\d{1,2}:\d{2})\s*(AM|PM)/gi;
+      let m;
+      while ((m = re12.exec(text)) !== null) {
+        clockMatches.push(`${m[1]} ${m[2].toUpperCase()}`);
+      }
+      if (!clockMatches.length) {
+        const re24 = /([01]?\d|2[0-3]):([0-5]\d)/g;
+        while ((m = re24.exec(text)) !== null) {
+          clockMatches.push(formatClockTime(`${m[1]}:${m[2]}`, ''));
+        }
+      }
+      const validClocks = clockMatches.filter(Boolean);
+      const estimated = estimateRouteTimes(orig, dest, equipStr);
+      if (validClocks.length >= 2) {
+        return { depTime: validClocks[0], arrTime: validClocks[1], dayOffset: estimated.dayOffset, durationMin: estimated.durationMin };
+      }
+      if (validClocks.length === 1) {
+        const depParsed = validClocks[0].match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        let arrTime = estimated.arrTime;
+        if (depParsed) {
+          let hh = parseInt(depParsed[1], 10) % 12;
+          if (depParsed[2] && depParsed[3].toUpperCase() === 'PM') hh += 12;
+          const mm = parseInt(depParsed[2], 10);
+          const arrTotal = hh * 60 + mm + estimated.durationMin;
+          const wrapped = ((arrTotal % 1440) + 1440) % 1440;
+          let aHh = Math.floor(wrapped / 60);
+          const aMm = String(wrapped % 60).padStart(2, '0');
+          const period = aHh >= 12 ? 'PM' : 'AM';
+          aHh = aHh % 12 || 12;
+          arrTime = `${aHh}:${aMm} ${period}`;
+        }
+        return { depTime: validClocks[0], arrTime, dayOffset: estimated.dayOffset, durationMin: estimated.durationMin };
+      }
+      return estimated;
+    }
+
     function parsePastedEmail() {
       const raw = document.getElementById('email-raw-input')?.value || '';
       const fn = (raw.match(/([A-Z]{2})\s?(\d{1,4})/) || [])[0]?.replace(/\s+/, '') || 'UA901';
@@ -3324,6 +3384,9 @@
 
       const o = AIRPORTS[orig], d = AIRPORTS[dest];
       const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 1400;
+      const acMatch = raw.match(/(?:Boeing\s+7\d7(?:\s+MAX\s+\d+)?(?:\s+Dreamliner)?|Airbus\s+A3\d\d(?:neo)?|Embraer\s+E\d+)/i);
+      const aircraft = acMatch ? acMatch[0] : 'Boeing 787-9';
+      const times = extractTimesFromText(raw, orig, dest, aircraft);
 
       flights.unshift({
         id: 'em-' + Date.now(),
@@ -3335,25 +3398,25 @@
         flightNo: fn,
         orig,
         dest,
-        depTime: '11:30 AM',
-        arrTime: '4:45 PM',
-        dayOffset: 0,
+        depTime: times.depTime,
+        arrTime: times.arrTime,
+        dayOffset: times.dayOffset || 0,
         status: dateMatch > today ? 'Active' : 'Finished',
         statusLabel: 'On time',
-        aircraft: 'Boeing 787-9',
+        aircraft,
         seat: '',
         pnr: '',
         distanceMi: dist,
-        durationMin: Math.round((dist / 490) * 60) + 30
+        durationMin: times.durationMin || (Math.round((dist / 490) * 60) + 30)
       });
       saveFlights();
       updateGlobeRoutes();
       closeModal();
       switchTab('flights');
-      showToast(`Parsed & added ${fn} (${orig} → ${dest})`);
+      showToast(`Parsed & added ${fn} (${orig} → ${dest} · ${times.depTime})`);
     }
 
-    function openPassportModal() {
+        function openPassportModal() {
       const countries = getVisitedCountries();
       openModal(`
         <div class="space-y-4">
