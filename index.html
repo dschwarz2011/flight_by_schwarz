@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/globe.gl@2.32.1/dist/globe.gl.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.32.1/dist/globe.gl.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -50,7 +50,7 @@
     #bottom-sheet {
       position: fixed; left: 50%; transform: translateX(-50%);
       width: 100%; max-width: 480px; bottom: 0;
-      height: 68vh; max-height: 92vh; min-height: 112px;
+      height: 62vh; max-height: 92vh; min-height: 112px;
       background: #000000;
       border-top-left-radius: 26px; border-top-right-radius: 26px;
       box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.85), 0 -1px 0 rgba(255, 255, 255, 0.08);
@@ -125,7 +125,7 @@
 
   <div class="relative w-full h-full flex justify-center bg-black overflow-hidden">
     <div id="globe-stage" class="relative w-full max-w-[480px] h-full bg-black overflow-hidden">
-      <div id="globe-container" class="w-full h-[64vh] cursor-grab active:cursor-grabbing"></div>
+      <div id="globe-container" class="w-full h-[56vh] cursor-grab active:cursor-grabbing flex items-center justify-center"></div>
 
       <button id="globe-toggle-btn" onclick="toggleSheetCollapse()" title="Toggle Full Globe View"
         class="absolute top-12 right-4 z-10 w-11 h-11 rounded-2xl bg-[#18181C]/90 backdrop-blur-md border border-white/10 flex items-center justify-center text-white shadow-lg active:scale-95 transition">
@@ -176,7 +176,7 @@
           <button id="pill-finished" onclick="setFlightSegment('finished')"
             class="px-4 py-2 rounded-full text-[14px] font-semibold transition flex items-center gap-1.5 bg-periwinkle text-white">
             <span>Finished</span>
-            <span id="count-finished" class="text-white/80 font-medium">317</span>
+            <span id="count-finished" class="text-white/80 font-medium">0</span>
           </button>
         </div>
 
@@ -245,7 +245,7 @@
 
               <div class="flex items-center justify-between px-0.5">
                 <div class="leading-none">
-                  <div id="profile-country-count" class="text-[18px] font-extrabold text-white">29</div>
+                  <div id="profile-country-count" class="text-[18px] font-extrabold text-white">0</div>
                   <div class="text-[10px] font-bold tracking-wider text-white/75 uppercase mt-0.5">COUNTRIES</div>
                 </div>
                 <div id="profile-flags-strip" class="flex items-center"></div>
@@ -315,10 +315,24 @@
                   </svg>
                 </div>
                 <div class="flex-1">
-                  <div class="text-sm font-semibold text-white">Export Full Backup (JSON / CSV)</div>
+                  <div class="text-sm font-semibold text-white">Export Full Backup (JSON)</div>
                   <div class="text-xs text-white/50">Download your complete personal flight database</div>
                 </div>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-white/40"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+
+              <button onclick="confirmClearAllFlights()" class="w-full p-4 flex items-center gap-3.5 text-left hover:bg-red-500/[0.04] transition">
+                <div class="w-9 h-9 rounded-xl bg-red-500/10 flex items-center justify-center text-red-400">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                    <path d="M10 11v6M14 11v6"></path>
+                  </svg>
+                </div>
+                <div class="flex-1">
+                  <div class="text-sm font-semibold text-red-400">Clear All Flight Data</div>
+                  <div class="text-xs text-white/50">Reset logbook to empty state</div>
+                </div>
               </button>
             </div>
           </div>
@@ -377,28 +391,21 @@
           <div id="search-dynamic-results" class="hidden space-y-2"></div>
 
           <div id="search-default-suggestions" class="space-y-4">
-            <div class="text-xs font-semibold text-white/45 uppercase tracking-wider px-1">Suggestions</div>
+            <div class="text-xs font-semibold text-white/45 uppercase tracking-wider px-1">Import & Log</div>
             <div class="space-y-3">
-              <button onclick="prefillQuickFlight('WN', 'Southwest Airlines', 'IAH', 'Houston', 'DEN', 'Denver')"
-                class="w-full flex items-center gap-3.5 p-2 rounded-2xl hover:bg-white/[0.04] transition text-left">
-                <div class="w-10 h-10 rounded-full bg-[#1C1C22] flex items-center justify-center text-lg">💛</div>
-                <div class="flex-1">
-                  <div class="text-[15px] font-semibold text-white flex items-center gap-1.5">
-                    <span>Southwest Airlines (WN)</span>
-                    <span class="text-white/40">→</span>
-                  </div>
-                  <div class="text-xs text-white/45">Airline</div>
+              <button onclick="openImportSyncModal('file')"
+                class="w-full flex items-center gap-3.5 p-2.5 rounded-2xl bg-periwinkle/15 border border-periwinkle/30 hover:bg-periwinkle/20 transition text-left">
+                <div class="w-10 h-10 rounded-xl bg-periwinkle text-white flex items-center justify-center shrink-0">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
                 </div>
-              </button>
-
-              <button onclick="prefillQuickFlight('UA', 'United Airlines', 'IAH', 'Houston', 'LHR', 'London')"
-                class="w-full flex items-center gap-3.5 p-2 rounded-2xl hover:bg-white/[0.04] transition text-left">
-                <div class="w-10 h-10 rounded-full bg-[#1C1C22] flex items-center justify-center text-lg">🇺🇸</div>
                 <div class="flex-1">
-                  <div class="text-[15px] font-semibold text-white">George Bush Intercontinental Airport - Houston (IAH)</div>
-                  <div class="text-xs text-white/45">🏠 Houston, United States</div>
+                  <div class="text-[15px] font-bold text-white">Import & Sync Flights</div>
+                  <div class="text-xs text-white/65">From MyFlights, Flightradar24, Aviate, CSV or JSON</div>
                 </div>
-                <span class="text-periwinkle text-lg">☆</span>
               </button>
 
               <button onclick="openImportSyncModal('email')"
@@ -410,37 +417,6 @@
                   </svg>
                 </div>
                 <div class="text-[15px] font-semibold text-white">Scan boarding pass / Parse email</div>
-              </button>
-
-              <button onclick="prefillQuickFlight('UA', 'United Airlines', 'CUN', 'Cancun', 'IAH', 'Houston')"
-                class="w-full flex items-center gap-3.5 p-2 rounded-2xl hover:bg-white/[0.04] transition text-left">
-                <div class="w-10 h-10 rounded-xl bg-[#1C1C22] flex items-center justify-center text-white/70">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M4 17c2-4 5-10 8-10s4 10 8 10"></path>
-                  </svg>
-                </div>
-                <div class="flex-1">
-                  <div class="text-[15px] font-semibold text-white">CUN → HOU</div>
-                  <div class="text-xs text-white/45">Frequent route</div>
-                </div>
-              </button>
-            </div>
-
-            <div class="text-xs font-semibold text-white/45 uppercase tracking-wider px-1 pt-2">More</div>
-            <div class="space-y-3">
-              <button onclick="openImportSyncModal('file')"
-                class="w-full flex items-center gap-3.5 p-2 rounded-2xl hover:bg-white/[0.04] transition text-left">
-                <div class="w-10 h-10 rounded-xl bg-[#1C1C22] flex items-center justify-center text-white/80">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                  </svg>
-                </div>
-                <div class="flex-1">
-                  <div class="text-[15px] font-semibold text-white">Import & Sync</div>
-                  <div class="text-xs text-white/45">From MyFlights, Email, Calendar or CSV</div>
-                </div>
               </button>
 
               <button onclick="openManualFlightForm()"
@@ -455,6 +431,31 @@
                   <div class="text-[15px] font-semibold text-white">Manual flight</div>
                   <div class="text-xs text-white/45">Unscheduled / custom log entry</div>
                 </div>
+              </button>
+            </div>
+
+            <div class="text-xs font-semibold text-white/45 uppercase tracking-wider px-1 pt-2">Quick Templates</div>
+            <div class="space-y-3">
+              <button onclick="prefillQuickFlight('WN', 'Southwest Airlines', 'IAH', 'Houston', 'DEN', 'Denver')"
+                class="w-full flex items-center gap-3.5 p-2 rounded-2xl hover:bg-white/[0.04] transition text-left">
+                <div class="w-10 h-10 rounded-full bg-[#1C1C22] flex items-center justify-center text-lg">💛</div>
+                <div class="flex-1">
+                  <div class="text-[15px] font-semibold text-white flex items-center gap-1.5">
+                    <span>Southwest Airlines (WN)</span>
+                    <span class="text-white/40">→</span>
+                  </div>
+                  <div class="text-xs text-white/45">IAH → DEN</div>
+                </div>
+              </button>
+
+              <button onclick="prefillQuickFlight('UA', 'United Airlines', 'IAH', 'Houston', 'LHR', 'London')"
+                class="w-full flex items-center gap-3.5 p-2 rounded-2xl hover:bg-white/[0.04] transition text-left">
+                <div class="w-10 h-10 rounded-full bg-[#1C1C22] flex items-center justify-center text-lg">🇺🇸</div>
+                <div class="flex-1">
+                  <div class="text-[15px] font-semibold text-white">George Bush Intercontinental Airport - Houston (IAH)</div>
+                  <div class="text-xs text-white/45">🏠 Houston, United States</div>
+                </div>
+                <span class="text-periwinkle text-lg">☆</span>
               </button>
             </div>
           </div>
@@ -513,72 +514,58 @@
       PMI: { name: 'Palma de Mallorca', city: 'Palma', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 39.5517, lon: 2.7388 },
       LPA: { name: 'Gran Canaria', city: 'Las Palmas', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 27.9319, lon: -15.3866 },
       ACE: { name: 'César Manrique-Lanzarote', city: 'Arrecife', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 28.9455, lon: -13.6052 },
+      FUE: { name: 'Fuerteventura Airport', city: 'Puerto del Rosario', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 28.4527, lon: -13.8638 },
+      ALC: { name: 'Alicante–Elche Miguel Hernández', city: 'Alicante', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 38.2822, lon: -0.5582 },
+      SVQ: { name: 'Seville Airport', city: 'Seville', country: 'Spain', code: 'ES', flag: '🇪🇸', lat: 37.4180, lon: -5.8931 },
       CDG: { name: 'Paris Charles de Gaulle', city: 'Paris', country: 'France', code: 'FR', flag: '🇫🇷', lat: 49.0097, lon: 2.5479 },
+      ORY: { name: 'Paris Orly', city: 'Paris', country: 'France', code: 'FR', flag: '🇫🇷', lat: 48.7262, lon: 2.3652 },
       NCE: { name: 'Nice Côte d’Azur', city: 'Nice', country: 'France', code: 'FR', flag: '🇫🇷', lat: 43.6584, lon: 7.2159 },
       LHR: { name: 'London Heathrow', city: 'London', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 51.4700, lon: -0.4543 },
+      LGW: { name: 'London Gatwick', city: 'London', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 51.1537, lon: -0.1821 },
       MAN: { name: 'Manchester Airport', city: 'Manchester', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 53.3537, lon: -2.2750 },
       EDI: { name: 'Edinburgh Airport', city: 'Edinburgh', country: 'United Kingdom', code: 'GB', flag: '🇬🇧', lat: 55.9500, lon: -3.3725 },
       CPH: { name: 'Copenhagen Kastrup', city: 'Copenhagen', country: 'Denmark', code: 'DK', flag: '🇩🇰', lat: 55.6180, lon: 12.6508 },
       ATH: { name: 'Athens Eleftherios Venizelos', city: 'Athens', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 37.9364, lon: 23.9445 },
       EFL: { name: 'Kefalonia International', city: 'Kefalonia', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 38.1201, lon: 20.5005 },
+      PVK: { name: 'Aktion National Airport', city: 'Preveza / Lefkada', country: 'Greece', code: 'GR', flag: '🇬🇷', lat: 38.9255, lon: 20.7653 },
       BRI: { name: 'Bari Karol Wojtyła', city: 'Bari', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 41.1389, lon: 16.7606 },
       FCO: { name: 'Rome Fiumicino', city: 'Rome', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 41.8003, lon: 12.2389 },
+      MXP: { name: 'Milan Malpensa', city: 'Milan', country: 'Italy', code: 'IT', flag: '🇮🇹', lat: 45.6301, lon: 8.7231 },
       CUN: { name: 'Cancún International', city: 'Cancun', country: 'Mexico', code: 'MX', flag: '🇲🇽', lat: 21.0365, lon: -86.8771 },
+      MEX: { name: 'Mexico City International', city: 'Mexico City', country: 'Mexico', code: 'MX', flag: '🇲🇽', lat: 19.4363, lon: -99.0721 },
       SXM: { name: 'Princess Juliana International', city: 'St. Maarten', country: 'Sint Maarten', code: 'SX', flag: '🇸🇽', lat: 18.0410, lon: -63.1089 },
       JFK: { name: 'John F. Kennedy International', city: 'New York', country: 'United States', code: 'US', flag: '🇺🇸', lat: 40.6413, lon: -73.7781 },
       EWR: { name: 'Newark Liberty International', city: 'Newark', country: 'United States', code: 'US', flag: '🇺🇸', lat: 40.6895, lon: -74.1745 },
+      LGA: { name: 'LaGuardia Airport', city: 'New York', country: 'United States', code: 'US', flag: '🇺🇸', lat: 40.7769, lon: -73.8740 },
       LAX: { name: 'Los Angeles International', city: 'Los Angeles', country: 'United States', code: 'US', flag: '🇺🇸', lat: 33.9416, lon: -118.4085 },
       SFO: { name: 'San Francisco International', city: 'San Francisco', country: 'United States', code: 'US', flag: '🇺🇸', lat: 37.6213, lon: -122.3790 },
       ORD: { name: 'Chicago O’Hare International', city: 'Chicago', country: 'United States', code: 'US', flag: '🇺🇸', lat: 41.9742, lon: -87.9073 },
+      DFW: { name: 'Dallas/Fort Worth International', city: 'Dallas', country: 'United States', code: 'US', flag: '🇺🇸', lat: 32.8998, lon: -97.0403 },
+      AUS: { name: 'Austin-Bergstrom International', city: 'Austin', country: 'United States', code: 'US', flag: '🇺🇸', lat: 30.1975, lon: -97.6664 },
+      ATL: { name: 'Hartsfield-Jackson Atlanta', city: 'Atlanta', country: 'United States', code: 'US', flag: '🇺🇸', lat: 33.6407, lon: -84.4277 },
       MIA: { name: 'Miami International', city: 'Miami', country: 'United States', code: 'US', flag: '🇺🇸', lat: 25.7959, lon: -80.2870 },
+      BOS: { name: 'Boston Logan International', city: 'Boston', country: 'United States', code: 'US', flag: '🇺🇸', lat: 42.3656, lon: -71.0096 },
+      SEA: { name: 'Seattle-Tacoma International', city: 'Seattle', country: 'United States', code: 'US', flag: '🇺🇸', lat: 47.4502, lon: -122.3088 },
+      LAS: { name: 'Harry Reid International', city: 'Las Vegas', country: 'United States', code: 'US', flag: '🇺🇸', lat: 36.0840, lon: -115.1537 },
       BOG: { name: 'El Dorado International', city: 'Bogotá', country: 'Colombia', code: 'CO', flag: '🇨🇴', lat: 4.7016, lon: -74.1469 },
       LIM: { name: 'Jorge Chávez International', city: 'Lima', country: 'Peru', code: 'PE', flag: '🇵🇪', lat: -12.0219, lon: -77.1143 },
       GRU: { name: 'São Paulo/Guarulhos', city: 'São Paulo', country: 'Brazil', code: 'BR', flag: '🇧🇷', lat: -23.4356, lon: -46.4731 },
       EZE: { name: 'Ministro Pistarini Ezeiza', city: 'Buenos Aires', country: 'Argentina', code: 'AR', flag: '🇦🇷', lat: -34.8222, lon: -58.5358 },
       NRT: { name: 'Tokyo Narita', city: 'Tokyo', country: 'Japan', code: 'JP', flag: '🇯🇵', lat: 35.7720, lon: 140.3929 },
+      HND: { name: 'Tokyo Haneda', city: 'Tokyo', country: 'Japan', code: 'JP', flag: '🇯🇵', lat: 35.5494, lon: 139.7798 },
       AMS: { name: 'Amsterdam Schiphol', city: 'Amsterdam', country: 'Netherlands', code: 'NL', flag: '🇳🇱', lat: 52.3105, lon: 4.7683 },
       FRA: { name: 'Frankfurt Airport', city: 'Frankfurt', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 50.0379, lon: 8.5622 },
-      NUE: { name: 'Albrecht Dürer Nuremberg', city: 'Nuremberg', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 49.4987, lon: 11.0669 }
+      MUC: { name: 'Munich Airport', city: 'Munich', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 48.3537, lon: 11.7750 },
+      NUE: { name: 'Albrecht Dürer Nuremberg', city: 'Nuremberg', country: 'Germany', code: 'DE', flag: '🇩🇪', lat: 49.4987, lon: 11.0669 },
+      ZRH: { name: 'Zurich Airport', city: 'Zurich', country: 'Switzerland', code: 'CH', flag: '🇨🇭', lat: 47.4582, lon: 8.5555 },
+      IST: { name: 'Istanbul Airport', city: 'Istanbul', country: 'Turkey', code: 'TR', flag: '🇹🇷', lat: 41.2753, lon: 28.7519 },
+      DXB: { name: 'Dubai International', city: 'Dubai', country: 'United Arab Emirates', code: 'AE', flag: '🇦🇪', lat: 25.2532, lon: 55.3657 },
+      DOH: { name: 'Hamad International', city: 'Doha', country: 'Qatar', code: 'QA', flag: '🇶🇦', lat: 25.2731, lon: 51.6081 },
+      YYZ: { name: 'Toronto Pearson International', city: 'Toronto', country: 'Canada', code: 'CA', flag: '🇨🇦', lat: 43.6777, lon: -79.6248 },
+      YVR: { name: 'Vancouver International', city: 'Vancouver', country: 'Canada', code: 'CA', flag: '🇨🇦', lat: 49.1967, lon: -123.1815 }
     };
 
-    const STORAGE_KEY = 'flight_by_schwarz_v1';
-    const LEGACY_KEYS = ['skylog_byair_v2', 'skylog_flights_v1'];
-
-    const DEFAULT_FLIGHTS = [
-      { id: 'up-1', tripId: 'trip-den-2026', tripTitle: 'Houston → Denver', date: '2026-12-17', airline: 'WN', airlineName: 'Southwest Airlines', flightNo: 'WN1420', orig: 'IAH', dest: 'DEN', depTime: '10:15 AM', arrTime: '11:55 AM', dayOffset: 0, status: 'Active', statusLabel: 'On time', aircraft: 'Boeing 737 MAX 8', seat: 'Exit Row 14A', pnr: '8K9LPQ', distanceMi: 862, durationMin: 160 },
-      { id: 'up-2', tripId: 'trip-den-ret', tripTitle: 'Denver → Houston', date: '2026-12-20', airline: 'WN', airlineName: 'Southwest Airlines', flightNo: 'WN2188', orig: 'DEN', dest: 'IAH', depTime: '4:30 PM', arrTime: '7:55 PM', dayOffset: 0, status: 'Active', statusLabel: 'On time', aircraft: 'Boeing 737-800', seat: 'Exit Row 15F', pnr: '8K9LPQ', distanceMi: 862, durationMin: 145 },
-      { id: 'up-3', tripId: 'trip-uk-2027', tripTitle: 'Houston → London', date: '2027-01-29', airline: 'UA', airlineName: 'United Airlines', flightNo: 'UA5', orig: 'IAH', dest: 'LHR', depTime: '4:05 PM', arrTime: '7:10 AM', dayOffset: 1, status: 'Active', statusLabel: 'Scheduled', aircraft: 'Boeing 777-200ER', seat: 'Polaris 4A', pnr: 'M7X2TR', distanceMi: 4834, durationMin: 545 },
-      { id: 'up-4', tripId: 'trip-uk-man', tripTitle: 'London → Manchester', date: '2027-02-05', airline: 'BA', airlineName: 'British Airways', flightNo: 'BA1386', orig: 'LHR', dest: 'MAN', depTime: '11:20 AM', arrTime: '12:25 PM', dayOffset: 0, status: 'Active', statusLabel: 'Scheduled', aircraft: 'Airbus A320neo', seat: '2A', pnr: 'UK27MU', distanceMi: 151, durationMin: 65 },
-      { id: 'up-5', tripId: 'trip-uk-cph', tripTitle: 'Manchester → Copenhagen', date: '2027-02-11', airline: 'SK', airlineName: 'SAS Scandinavian', flightNo: 'SK2548', orig: 'MAN', dest: 'CPH', depTime: '1:45 PM', arrTime: '4:35 PM', dayOffset: 0, status: 'Active', statusLabel: 'Scheduled', aircraft: 'Airbus A320neo', seat: '3F', pnr: 'CPH27A', distanceMi: 618, durationMin: 110 },
-
-      { id: 'f-2026-1', tripId: 'trip-can-ret', tripTitle: 'Madrid → Houston', date: '2026-11-20', airline: 'IB', airlineName: 'Iberia', flightNo: 'IB6251', orig: 'MAD', dest: 'IAH', depTime: '12:15 PM', arrTime: '4:40 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A350-900', seat: '2A', pnr: 'ESP26B', distanceMi: 5032, durationMin: 625 },
-      { id: 'f-2026-2', tripId: 'trip-can-out', tripTitle: 'Houston → Gran Canaria', date: '2026-11-04', airline: 'IB', airlineName: 'Iberia', flightNo: 'IB6250', orig: 'IAH', dest: 'MAD', depTime: '5:35 PM', arrTime: '10:05 AM', dayOffset: 1, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A350-900', seat: '2A', pnr: 'ESP26A', distanceMi: 5032, durationMin: 570, layoverText: '2h 15m at MAD' },
-      { id: 'f-2026-3', tripId: 'trip-can-out', tripTitle: 'Houston → Gran Canaria', date: '2026-11-05', airline: 'IB', airlineName: 'Iberia Express', flightNo: 'I23834', orig: 'MAD', dest: 'LPA', depTime: '12:20 PM', arrTime: '2:15 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A321neo', seat: '1A', pnr: 'ESP26A', distanceMi: 1094, durationMin: 175 },
-      { id: 'f-2026-4', tripId: 'trip-nyc-oct', tripTitle: 'Houston → New York', date: '2026-10-27', airline: 'UA', airlineName: 'United Airlines', flightNo: 'UA1492', orig: 'IAH', dest: 'EWR', depTime: '8:30 AM', arrTime: '1:02 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 737 MAX 9', seat: '2F', pnr: 'NYC26T', distanceMi: 1400, durationMin: 212 },
-      { id: 'f-2026-5', tripId: 'trip-cun-oct', tripTitle: 'Houston → Cancún', date: '2026-10-10', airline: 'UA', airlineName: 'United Airlines', flightNo: 'UA1082', orig: 'IAH', dest: 'CUN', depTime: '9:45 AM', arrTime: '12:08 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 737-900ER', seat: '1A', pnr: 'CUN26M', distanceMi: 811, durationMin: 143 },
-      { id: 'f-2026-6', tripId: 'trip-med-aug', tripTitle: 'Athens → Houston', date: '2026-08-20', airline: 'AF', airlineName: 'Air France', flightNo: 'AF1533', orig: 'ATH', dest: 'CDG', depTime: '6:55 AM', arrTime: '9:25 AM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A220-300', seat: '1F', pnr: 'GRC26Z', distanceMi: 1303, durationMin: 210, layoverText: '1h 45m at CDG' },
-      { id: 'f-2026-7', tripId: 'trip-med-aug', tripTitle: 'Athens → Houston', date: '2026-08-20', airline: 'AF', airlineName: 'Air France', flightNo: 'AF694', orig: 'CDG', dest: 'IAH', depTime: '11:10 AM', arrTime: '2:45 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 777-300ER', seat: '3A', pnr: 'GRC26Z', distanceMi: 5015, durationMin: 635 },
-      { id: 'f-2026-8', tripId: 'trip-sxm-apr', tripTitle: 'Houston → St. Maarten', date: '2026-04-18', airline: 'UA', airlineName: 'United Airlines', flightNo: 'UA1570', orig: 'IAH', dest: 'SXM', depTime: '9:20 AM', arrTime: '3:15 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 737 MAX 8', seat: '2A', pnr: 'SXM26B', distanceMi: 2292, durationMin: 295 },
-
-      { id: 'f-2025-1', tripId: 'trip-sev-25', tripTitle: 'Nuremberg → Houston', date: '2025-12-14', airline: 'KL', airlineName: 'KLM Royal Dutch', flightNo: 'KL1884', orig: 'NUE', dest: 'AMS', depTime: '10:35 AM', arrTime: '12:05 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Embraer E195-E2', seat: '2A', pnr: 'DEC25N', distanceMi: 334, durationMin: 90, layoverText: '2h 10m at AMS' },
-      { id: 'f-2025-2', tripId: 'trip-sev-25', tripTitle: 'Nuremberg → Houston', date: '2025-12-14', airline: 'KL', airlineName: 'KLM Royal Dutch', flightNo: 'KL661', orig: 'AMS', dest: 'IAH', depTime: '2:15 PM', arrTime: '5:55 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 787-10', seat: '4A', pnr: 'DEC25N', distanceMi: 5012, durationMin: 640 },
-      { id: 'f-2025-3', tripId: 'trip-nce-25', tripTitle: 'Houston → Nice', date: '2025-09-12', airline: 'AF', airlineName: 'Air France', flightNo: 'AF695', orig: 'IAH', dest: 'CDG', depTime: '4:10 PM', arrTime: '8:25 AM', dayOffset: 1, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 777-300ER', seat: '2F', pnr: 'NCE25F', distanceMi: 5015, durationMin: 555, layoverText: '1h 35m at CDG' },
-      { id: 'f-2025-4', tripId: 'trip-nce-25', tripTitle: 'Houston → Nice', date: '2025-09-13', airline: 'AF', airlineName: 'Air France', flightNo: 'AF7702', orig: 'CDG', dest: 'NCE', depTime: '10:00 AM', arrTime: '11:30 AM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A321', seat: '1A', pnr: 'NCE25F', distanceMi: 426, durationMin: 90 },
-
-      { id: 'f-2024-1', tripId: 'trip-mad-24', tripTitle: 'Madrid → Houston', date: '2024-11-28', airline: 'AF', airlineName: 'Air France', flightNo: 'AF1401', orig: 'MAD', dest: 'CDG', depTime: '6:00 AM', arrTime: '8:20 AM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A320', seat: '2A', pnr: 'PMI24R', distanceMi: 661, durationMin: 140, layoverText: '1h 50m at CDG' },
-      { id: 'f-2024-2', tripId: 'trip-mad-24', tripTitle: 'Madrid → Houston', date: '2024-11-28', airline: 'AF', airlineName: 'Air France', flightNo: 'AF694', orig: 'CDG', dest: 'IAH', depTime: '10:10 AM', arrTime: '1:55 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 777-300ER', seat: '3A', pnr: 'PMI24R', distanceMi: 5015, durationMin: 645 },
-      { id: 'f-2024-3', tripId: 'trip-pmi-24', tripTitle: 'Houston → Palma', date: '2024-11-14', airline: 'AF', airlineName: 'Air France', flightNo: 'AF695', orig: 'IAH', dest: 'CDG', depTime: '4:10 PM', arrTime: '8:15 AM', dayOffset: 1, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 777-300ER', seat: '2A', pnr: 'PMI24O', distanceMi: 5015, durationMin: 545, layoverText: '5h at CDG' },
-      { id: 'f-2024-4', tripId: 'trip-pmi-24', tripTitle: 'Houston → Palma', date: '2024-11-15', airline: 'AF', airlineName: 'Air France', flightNo: 'AF1300', orig: 'CDG', dest: 'MAD', depTime: '1:15 PM', arrTime: '3:25 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A321', seat: '1F', pnr: 'PMI24O', distanceMi: 661, durationMin: 130, layoverText: '1h 20m at MAD' },
-      { id: 'f-2024-5', tripId: 'trip-pmi-24', tripTitle: 'Houston → Palma', date: '2024-11-15', airline: 'IB', airlineName: 'Iberia Express', flightNo: 'I23812', orig: 'MAD', dest: 'PMI', depTime: '4:45 PM', arrTime: '6:05 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A320', seat: '2C', pnr: 'PMI24O', distanceMi: 339, durationMin: 80 },
-
-      { id: 'f-2023-1', tripId: 'trip-nrt-23', tripTitle: 'Houston → Tokyo', date: '2023-05-12', airline: 'NH', airlineName: 'ANA All Nippon', flightNo: 'NH173', orig: 'IAH', dest: 'NRT', depTime: '11:25 AM', arrTime: '3:15 PM', dayOffset: 1, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 777-300ER', seat: '5A', pnr: 'TYO23A', distanceMi: 6643, durationMin: 830 },
-      { id: 'f-2023-2', tripId: 'trip-gru-23', tripTitle: 'Houston → São Paulo', date: '2023-09-08', airline: 'UA', airlineName: 'United Airlines', flightNo: 'UA129', orig: 'IAH', dest: 'GRU', depTime: '8:55 PM', arrTime: '8:45 AM', dayOffset: 1, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 777-200ER', seat: '3F', pnr: 'BRA23S', distanceMi: 4899, durationMin: 590 },
-      { id: 'f-2022-1', tripId: 'trip-lim-22', tripTitle: 'Houston → Lima', date: '2022-07-19', airline: 'UA', airlineName: 'United Airlines', flightNo: 'UA854', orig: 'IAH', dest: 'LIM', depTime: '4:15 PM', arrTime: '10:35 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 767-300ER', seat: '2A', pnr: 'PER22L', distanceMi: 3129, durationMin: 380 },
-      { id: 'f-2021-1', tripId: 'trip-bog-21', tripTitle: 'Houston → Bogotá', date: '2021-10-03', airline: 'UA', airlineName: 'United Airlines', flightNo: 'UA1012', orig: 'IAH', dest: 'BOG', depTime: '3:50 PM', arrTime: '9:05 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 737-800', seat: '1F', pnr: 'COL21B', distanceMi: 2212, durationMin: 315 },
-      { id: 'f-2019-1', tripId: 'trip-eze-19', tripTitle: 'Houston → Buenos Aires', date: '2019-11-11', airline: 'UA', airlineName: 'United Airlines', flightNo: 'UA819', orig: 'IAH', dest: 'EZE', depTime: '8:45 PM', arrTime: '9:55 AM', dayOffset: 1, status: 'Finished', statusLabel: 'On time', aircraft: 'Boeing 777-200ER', seat: '4A', pnr: 'ARG19E', distanceMi: 5046, durationMin: 610 },
-      { id: 'f-2018-1', tripId: 'trip-fco-18', tripTitle: 'Houston → Rome', date: '2018-06-14', airline: 'LH', airlineName: 'Lufthansa', flightNo: 'LH441', orig: 'IAH', dest: 'FRA', depTime: '4:20 PM', arrTime: '9:05 AM', dayOffset: 1, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A380-800', seat: '10A', pnr: 'ITA18R', distanceMi: 5232, durationMin: 585, layoverText: '1h 40m at FRA' },
-      { id: 'f-2018-2', tripId: 'trip-fco-18', tripTitle: 'Houston → Rome', date: '2018-06-15', airline: 'LH', airlineName: 'Lufthansa', flightNo: 'LH236', orig: 'FRA', dest: 'FCO', depTime: '10:45 AM', arrTime: '12:35 PM', dayOffset: 0, status: 'Finished', statusLabel: 'On time', aircraft: 'Airbus A321', seat: '2A', pnr: 'ITA18R', distanceMi: 596, durationMin: 110 }
-    ];
+    const STORAGE_KEY = 'flight_by_schwarz_clean_v1';
 
     let flights = [];
     let currentTab = 'flights';
@@ -590,20 +577,10 @@
 
     function loadFlights() {
       try {
-        let raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          for (const legacyKey of LEGACY_KEYS) {
-            const legacyRaw = localStorage.getItem(legacyKey);
-            if (legacyRaw) {
-              raw = legacyRaw;
-              localStorage.setItem(STORAGE_KEY, legacyRaw);
-              break;
-            }
-          }
-        }
-        flights = raw ? JSON.parse(raw) : [...DEFAULT_FLIGHTS];
+        const raw = localStorage.getItem(STORAGE_KEY);
+        flights = raw ? JSON.parse(raw) : [];
       } catch {
-        flights = [...DEFAULT_FLIGHTS];
+        flights = [];
       }
       saveFlights();
     }
@@ -617,7 +594,7 @@
       t.textContent = msg;
       t.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3000);
     }
 
     function haversineMiles(lat1, lon1, lat2, lon2) {
@@ -651,63 +628,101 @@
         KL: { bg: '#0EA5E9', symbol: '👑', color: '#FFF' },
         SK: { bg: '#1E3A8A', symbol: 'SAS', color: '#FFF' },
         NH: { bg: '#1D4ED8', symbol: 'ANA', color: '#38BDF8' },
-        LH: { bg: '#FACC15', symbol: '🦅', color: '#1E3A8A' }
+        LH: { bg: '#FACC15', symbol: '🦅', color: '#1E3A8A' },
+        AA: { bg: '#1D4ED8', symbol: 'AA', color: '#FFF' },
+        DL: { bg: '#991B1B', symbol: '▲', color: '#FFF' }
       };
       const cfg = map[code] || { bg: '#6E75F7', symbol: code || '✈', color: '#FFF' };
       return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-extrabold shrink-0" style="background:${cfg.bg};color:${cfg.color}">${cfg.symbol}</span>`;
     }
 
+    function renderFallbackGlobe(container) {
+      container.innerHTML = `
+        <div class="relative w-72 h-72 rounded-full overflow-hidden shadow-[0_0_80px_rgba(96,165,250,0.45)] border border-sky-300/30 flex items-center justify-center"
+             style="background: radial-gradient(circle at 35% 30%, #3B82F6 0%, #1D4ED8 45%, #0B1938 85%, #020617 100%);">
+          <svg viewBox="0 0 200 200" class="w-full h-full opacity-85">
+            <circle cx="100" cy="100" r="98" fill="none" stroke="rgba(147,197,253,0.35)" stroke-width="1"/>
+            <ellipse cx="100" cy="100" rx="45" ry="98" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="0.8"/>
+            <ellipse cx="100" cy="100" rx="80" ry="98" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="0.8"/>
+            <line x1="2" y1="100" x2="198" y2="100" stroke="rgba(255,255,255,0.16)" stroke-width="0.8"/>
+            <line x1="12" y1="60" x2="188" y2="60" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+            <line x1="12" y1="140" x2="188" y2="140" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+            <path d="M45,55 Q70,40 85,65 T75,105 Q60,115 50,95 Z" fill="#34D399" opacity="0.45"/>
+            <path d="M85,115 Q105,110 112,135 T95,170 Q82,155 85,115 Z" fill="#34D399" opacity="0.45"/>
+            <path d="M135,45 Q165,40 175,65 T155,95 Q135,80 135,45 Z" fill="#34D399" opacity="0.4"/>
+            <circle cx="66" cy="82" r="3.5" fill="#EF4444"/>
+          </svg>
+        </div>
+      `;
+    }
+
     function initGlobe() {
       const container = document.getElementById('globe-container');
-      if (!window.Globe || !container) return;
+      if (!container) return;
 
-      globeInstance = Globe()(container)
-        .width(Math.min(window.innerWidth, 480))
-        .height(Math.round(window.innerHeight * 0.64))
-        .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
-        .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
-        .backgroundColor('rgba(0,0,0,0)')
-        .atmosphereColor('#93C5FD')
-        .atmosphereAltitude(0.22)
-        .arcColor(d => d.isActive ? ['#38BDF8', '#A855F7'] : ['#A855F7', '#EC4899'])
-        .arcAltitudeAutoScale(0.38)
-        .arcStroke(0.65)
-        .arcDashLength(d => d.isActive ? 0.5 : 1)
-        .arcDashGap(d => d.isActive ? 0.25 : 0)
-        .arcDashAnimateTime(d => d.isActive ? 2200 : 0)
-        .pointColor(() => '#EF4444')
-        .pointAltitude(0.01)
-        .pointRadius(0.32)
-        .labelsData([
-          { lat: 56, lng: -106, text: 'Canada' },
-          { lat: 41, lng: -100, text: 'NORTH AMERICA' },
-          { lat: 23, lng: -102, text: 'Mexico' },
-          { lat: 21.5, lng: -79, text: 'Cuba' },
-          { lat: 7, lng: -66, text: 'Venezuela' },
-          { lat: 4, lng: -73, text: 'Colombia' },
-          { lat: -10, lng: -75, text: 'Peru' },
-          { lat: -12, lng: -53, text: 'Brazil' },
-          { lat: -18, lng: -60, text: 'SOUTH AMERICA' },
-          { lat: 49, lng: 12, text: 'EUROPE' },
-          { lat: 72, lng: -42, text: 'Greenland' }
-        ])
-        .labelText('text')
-        .labelSize(1.25)
-        .labelDotRadius(0)
-        .labelColor(() => 'rgba(255,255,255,0.88)')
-        .labelResolution(2);
+      if (typeof window.Globe !== 'function') {
+        renderFallbackGlobe(container);
+        return;
+      }
 
-      globeInstance.pointOfView({ lat: 24, lng: -86, altitude: 1.85 }, 0);
-      const controls = globeInstance.controls();
-      controls.enableZoom = true;
-      controls.autoRotate = false;
-      updateGlobeRoutes();
+      try {
+        const w = Math.min(window.innerWidth, 480);
+        const h = Math.round(window.innerHeight * 0.56);
+
+        globeInstance = window.Globe()(container)
+          .width(w)
+          .height(h)
+          .globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg')
+          .bumpImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-topology.png')
+          .backgroundColor('rgba(0,0,0,0)')
+          .atmosphereColor('#93C5FD')
+          .atmosphereAltitude(0.22)
+          .arcColor(d => d.isActive ? ['#38BDF8', '#A855F7'] : ['#A855F7', '#EC4899'])
+          .arcAltitudeAutoScale(0.38)
+          .arcStroke(0.65)
+          .arcDashLength(d => d.isActive ? 0.5 : 1)
+          .arcDashGap(d => d.isActive ? 0.25 : 0)
+          .arcDashAnimateTime(d => d.isActive ? 2200 : 0)
+          .pointColor(() => '#EF4444')
+          .pointAltitude(0.01)
+          .pointRadius(0.35)
+          .labelsData([
+            { lat: 56, lng: -106, text: 'Canada' },
+            { lat: 41, lng: -100, text: 'NORTH AMERICA' },
+            { lat: 23, lng: -102, text: 'Mexico' },
+            { lat: 21.5, lng: -79, text: 'Cuba' },
+            { lat: 7, lng: -66, text: 'Venezuela' },
+            { lat: 4, lng: -73, text: 'Colombia' },
+            { lat: -10, lng: -75, text: 'Peru' },
+            { lat: -12, lng: -53, text: 'Brazil' },
+            { lat: -18, lng: -60, text: 'SOUTH AMERICA' },
+            { lat: 49, lng: 12, text: 'EUROPE' },
+            { lat: 72, lng: -42, text: 'Greenland' }
+          ])
+          .labelText('text')
+          .labelSize(1.25)
+          .labelDotRadius(0)
+          .labelColor(() => 'rgba(255,255,255,0.88)')
+          .labelResolution(2);
+
+        globeInstance.pointOfView({ lat: 25, lng: -88, altitude: 1.95 }, 0);
+        const controls = globeInstance.controls();
+        controls.enableZoom = true;
+        controls.autoRotate = false;
+        updateGlobeRoutes();
+      } catch (err) {
+        console.error('Globe initialization fallback:', err);
+        renderFallbackGlobe(container);
+      }
     }
 
     function updateGlobeRoutes() {
       if (!globeInstance) return;
       const arcs = [];
       const pointsMap = new Map();
+
+      // Always show Houston home base pin even when logbook is empty
+      pointsMap.set('IAH', { lat: AIRPORTS.IAH.lat, lng: AIRPORTS.IAH.lon, name: 'IAH' });
 
       flights.forEach(f => {
         const o = AIRPORTS[f.orig];
@@ -867,10 +882,14 @@
       const container = document.getElementById('flights-scroll-list');
       if (!pool.length) {
         container.innerHTML = `
-          <div class="rounded-3xl bg-[#141417] p-8 text-center border border-white/5 space-y-3">
+          <div class="rounded-3xl bg-[#141417] p-7 text-center border border-white/5 space-y-3">
             <div class="text-3xl">✈️</div>
-            <div class="text-sm font-semibold text-white">No ${flightSegment.toLowerCase()} flights for ${selectedFlightsYear === 'ALL' ? 'this view' : selectedFlightsYear}</div>
-            <button onclick="switchTab('add')" class="px-4 py-2 rounded-full bg-periwinkle text-xs font-semibold text-white">+ Add or Import Flights</button>
+            <div class="text-base font-bold text-white">Your logbook is empty</div>
+            <div class="text-xs text-white/55 max-w-xs mx-auto">Import your history from MyFlights, MyFlightradar24, Aviate CSV, or paste a confirmation email to populate your globe and stats.</div>
+            <div class="pt-1 flex items-center justify-center gap-2">
+              <button onclick="openImportSyncModal('file')" class="px-4 py-2.5 rounded-full bg-periwinkle text-xs font-bold text-white">Import MyFlights / CSV</button>
+              <button onclick="openManualFlightForm()" class="px-4 py-2.5 rounded-full bg-white/10 text-xs font-bold text-white">+ Manual Entry</button>
+            </div>
           </div>`;
         return;
       }
@@ -1033,6 +1052,10 @@
       document.getElementById('profile-country-count').textContent = countries.length;
 
       const strip = document.getElementById('profile-flags-strip');
+      if (!countries.length) {
+        strip.innerHTML = `<span class="text-xs text-white/60">Import flights to unlock flags</span>`;
+        return;
+      }
       const visible = countries.slice(0, 10);
       const extra = Math.max(0, countries.length - visible.length);
       strip.innerHTML = visible.map(c => `<span class="flag-circle" title="${c.country}">${c.flag}</span>`).join('') +
@@ -1117,8 +1140,8 @@
 
       const maxVal = Math.max(...entries.map(e => e[1]), 1);
       const sortedByCount = [...entries].sort((a, b) => b[1] - a[1]);
-      const busiestLabel = sortedByCount[0]?.[0] || '2026';
-      const slowestLabel = sortedByCount[sortedByCount.length - 1]?.[0] || '2018';
+      const busiestLabel = sortedByCount[0]?.[0] || '—';
+      const slowestLabel = sortedByCount[sortedByCount.length - 1]?.[0] || '—';
 
       const svgW = 360, svgH = 125, padX = 18, padY = 16;
       const pts = entries.map((e, i) => {
@@ -1137,7 +1160,7 @@
       filtered.forEach(f => {
         const al = f.airlineName || f.airline || 'Unknown';
         airlineCounts[al] = (airlineCounts[al] || 0) + 1;
-        const ac = f.aircraft || 'Boeing 737-800';
+        const ac = f.aircraft || 'Unknown';
         aircraftCounts[ac] = (aircraftCounts[ac] || 0) + 1;
       });
       const topAirlines = Object.entries(airlineCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -1248,26 +1271,28 @@
 
         <div class="stat-card space-y-3">
           <div class="text-[16px] font-bold text-white">Top Airlines & Aircraft</div>
-          <div class="grid grid-cols-2 gap-3">
-            <div class="space-y-2">
-              <div class="text-[11px] uppercase tracking-wider text-white/45 font-bold">Airlines</div>
-              ${topAirlines.map(([name, cnt]) => `
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-white/85 truncate pr-2">${name}</span>
-                  <span class="font-bold text-periwinkle">${cnt}</span>
-                </div>
-              `).join('')}
+          ${topAirlines.length ? `
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-2">
+                <div class="text-[11px] uppercase tracking-wider text-white/45 font-bold">Airlines</div>
+                ${topAirlines.map(([name, cnt]) => `
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-white/85 truncate pr-2">${name}</span>
+                    <span class="font-bold text-periwinkle">${cnt}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="space-y-2">
+                <div class="text-[11px] uppercase tracking-wider text-white/45 font-bold">Aircraft</div>
+                ${topAircraft.map(([name, cnt]) => `
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-white/85 truncate pr-2">${name}</span>
+                    <span class="font-bold text-emerald-400">${cnt}</span>
+                  </div>
+                `).join('')}
+              </div>
             </div>
-            <div class="space-y-2">
-              <div class="text-[11px] uppercase tracking-wider text-white/45 font-bold">Aircraft</div>
-              ${topAircraft.map(([name, cnt]) => `
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-white/85 truncate pr-2">${name}</span>
-                  <span class="font-bold text-emerald-400">${cnt}</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
+          ` : `<div class="text-xs text-white/50">No flight data yet. Import your flights to generate breakdowns.</div>`}
         </div>
       `;
     }
@@ -1393,6 +1418,29 @@
       showToast('Flight removed');
     }
 
+    function confirmClearAllFlights() {
+      openModal(`
+        <div class="space-y-4">
+          <h2 class="text-lg font-bold text-white">Clear all flight data?</h2>
+          <p class="text-xs text-white/65">This removes all ${flights.length} logged flights from this browser so you can start fresh or re-import.</p>
+          <div class="flex items-center gap-2.5">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 text-xs font-bold text-white">Cancel</button>
+            <button onclick="clearAllFlights()" class="flex-1 py-2.5 rounded-xl bg-red-500 text-xs font-bold text-white">Clear All</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function clearAllFlights() {
+      flights = [];
+      saveFlights();
+      closeModal();
+      updateGlobeRoutes();
+      renderFlightsList();
+      renderProfileOverview();
+      showToast('Logbook cleared');
+    }
+
     function prefillQuickFlight(airline, airlineName, orig, origCity, dest, destCity) {
       openManualFlightForm('', { airline, airlineName, orig, origCity, dest, destCity });
     }
@@ -1492,8 +1540,8 @@
         status: fd.get('status'),
         statusLabel: 'On time',
         aircraft: fd.get('aircraft'),
-        seat: 'Exit Row',
-        pnr: 'NEW26',
+        seat: '',
+        pnr: '',
         distanceMi: dist,
         durationMin: Math.round((dist / 490) * 60) + 30
       };
@@ -1526,7 +1574,7 @@
 
           <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-2.5">
             <div class="text-sm font-bold text-white">2. Paste Airline Confirmation Email</div>
-            <textarea id="email-raw-input" rows="4" placeholder="Paste confirmation text (e.g., United UA 1492 IAH to EWR on Oct 27, 2026)..."
+            <textarea id="email-raw-input" rows="4" placeholder="Paste confirmation text (e.g., United UA 1492 IAH to EWR on 2026-10-27)..."
               class="w-full bg-[#111114] text-white text-xs p-3 rounded-xl border border-white/10 outline-none"></textarea>
             <button onclick="parsePastedEmail()" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">
               Extract & Log Flight
@@ -1536,6 +1584,40 @@
       `);
     }
 
+    function parseCsvRow(row) {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < row.length; i++) {
+        const ch = row[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    function normalizeDateString(raw) {
+      if (!raw) return '2024-01-01';
+      const iso = raw.match(/\b(19|20)\d{2}-\d{2}-\d{2}\b/);
+      if (iso) return iso[0];
+      const slash = raw.match(/\b(\d{1,2})\/(\d{1,2})\/((?:19|20)\d{2})\b/);
+      if (slash) {
+        const mm = slash[1].padStart(2, '0');
+        const dd = slash[2].padStart(2, '0');
+        return `${slash[3]}-${mm}-${dd}`;
+      }
+      const d = new Date(raw);
+      if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+      return '2024-01-01';
+    }
+
     function handleUniversalFileUpload(e) {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -1543,6 +1625,7 @@
       reader.onload = ev => {
         const text = ev.target.result || '';
         let importedCount = 0;
+        const today = new Date().toISOString().slice(0, 10);
 
         try {
           const parsed = JSON.parse(text);
@@ -1552,8 +1635,8 @@
               const orig = (item.orig || item.origin || item.from || item.departureAirport || '').toString().slice(0, 3).toUpperCase();
               const dest = (item.dest || item.destination || item.to || item.arrivalAirport || '').toString().slice(0, 3).toUpperCase();
               if (!orig || !dest) return;
-              const date = (item.date || item.departureDate || '2024-01-01').toString().slice(0, 10);
-              const flightNo = (item.flightNo || item.flightNumber || item.flight || 'FL' + (100 + idx)).toString().toUpperCase();
+              const date = normalizeDateString((item.date || item.departureDate || '').toString());
+              const flightNo = (item.flightNo || item.flightNumber || item.flight || `${orig}-${dest}`).toString().toUpperCase();
               const o = AIRPORTS[orig], d = AIRPORTS[dest];
               const dist = item.distanceMi || ((o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 950);
 
@@ -1570,7 +1653,7 @@
                 depTime: item.depTime || item.departureTime || '10:00 AM',
                 arrTime: item.arrTime || item.arrivalTime || '1:00 PM',
                 dayOffset: 0,
-                status: new Date(date) > new Date('2026-12-15') ? 'Active' : 'Finished',
+                status: date > today ? 'Active' : 'Finished',
                 statusLabel: 'On time',
                 aircraft: item.aircraft || 'Boeing 737-800',
                 seat: item.seat || '',
@@ -1582,13 +1665,19 @@
             });
           }
         } catch {
-          const lines = text.split(/?
-/).filter(l => l.trim());
+          const lines = text.split(/\r?\n/).filter(l => l.trim());
           lines.slice(1).forEach((line, idx) => {
-            const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
-            const iataMatches = cols.filter(c => /^[A-Z]{3}$/.test(c));
-            const dateMatch = cols.find(c => /^\d{4}-\d{2}-\d{2}/.test(c)) || '2024-06-01';
-            const fnMatch = cols.find(c => /^[A-Z]{2}\d{1,4}$/.test(c)) || '';
+            const cols = parseCsvRow(line);
+            const iataMatches = [];
+            cols.forEach(c => {
+              const direct = c.match(/\b([A-Z]{3})\b/);
+              if (direct && (AIRPORTS[direct[1]] || /^[A-Z]{3}$/.test(c))) {
+                iataMatches.push(direct[1]);
+              }
+            });
+            const dateCol = cols.find(c => /\b(19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/(19|20)\d{2}\b/.test(c)) || '';
+            const date = normalizeDateString(dateCol);
+            const fnMatch = cols.find(c => /^[A-Z0-9]{2}\s?\d{1,4}$/i.test(c))?.replace(/\s+/, '').toUpperCase() || '';
 
             if (iataMatches.length >= 2) {
               const orig = iataMatches[0];
@@ -1597,9 +1686,9 @@
               const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 900;
               flights.push({
                 id: 'csv-' + Date.now() + '-' + idx,
-                tripId: 'trip-csv-' + dateMatch.slice(0, 10) + '-' + orig,
+                tripId: 'trip-csv-' + date + '-' + orig,
                 tripTitle: `${o?.city || orig} → ${d?.city || dest}`,
-                date: dateMatch.slice(0, 10),
+                date,
                 airline: fnMatch ? fnMatch.slice(0, 2) : 'FL',
                 airlineName: fnMatch ? fnMatch.slice(0, 2) : 'Imported',
                 flightNo: fnMatch || `${orig}-${dest}`,
@@ -1608,7 +1697,7 @@
                 depTime: '10:00 AM',
                 arrTime: '1:15 PM',
                 dayOffset: 0,
-                status: new Date(dateMatch) > new Date('2026-12-15') ? 'Active' : 'Finished',
+                status: date > today ? 'Active' : 'Finished',
                 statusLabel: 'On time',
                 aircraft: 'Imported Aircraft',
                 seat: '',
@@ -1626,6 +1715,7 @@
           updateGlobeRoutes();
           closeModal();
           renderFlightsList();
+          renderProfileOverview();
           showToast(`Imported ${importedCount} flights into Flight by Schwarz`);
         } else {
           showToast('No valid flight rows found in file');
@@ -1636,11 +1726,12 @@
 
     function parsePastedEmail() {
       const raw = document.getElementById('email-raw-input')?.value || '';
-      const fn = (raw.match(/([A-Z]{2})\s?(\d{1,4})/) || [])[0]?.replace(/\s+/, '') || 'UA901';
-      const codes = (raw.match(/[A-Z]{3}/g) || []).filter(c => AIRPORTS[c]);
+      const fn = (raw.match(/\b([A-Z]{2})\s?(\d{1,4})\b/) || [])[0]?.replace(/\s+/, '') || 'UA901';
+      const codes = (raw.match(/\b[A-Z]{3}\b/g) || []).filter(c => AIRPORTS[c]);
       const orig = codes[0] || 'IAH';
       const dest = codes[1] || 'LHR';
-      const dateMatch = (raw.match(/20\d{2}-\d{2}-\d{2}/) || [])[0] || '2027-03-15';
+      const dateMatch = (raw.match(/\b20\d{2}-\d{2}-\d{2}\b/) || [])[0] || new Date().toISOString().slice(0, 10);
+      const today = new Date().toISOString().slice(0, 10);
 
       const o = AIRPORTS[orig], d = AIRPORTS[dest];
       const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 1400;
@@ -1658,11 +1749,11 @@
         depTime: '11:30 AM',
         arrTime: '4:45 PM',
         dayOffset: 0,
-        status: new Date(dateMatch) > new Date('2026-12-15') ? 'Active' : 'Finished',
+        status: dateMatch > today ? 'Active' : 'Finished',
         statusLabel: 'On time',
         aircraft: 'Boeing 787-9',
-        seat: 'Exit Row',
-        pnr: 'EML26',
+        seat: '',
+        pnr: '',
         distanceMi: dist,
         durationMin: Math.round((dist / 490) * 60) + 30
       });
@@ -1681,17 +1772,19 @@
             <h2 class="text-lg font-bold text-white">Passport · ${countries.length} Countries</h2>
             <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            ${countries.map(c => `
-              <div class="rounded-2xl bg-[#1A1A20] p-3 border border-white/[0.06] flex items-center gap-3">
-                <span class="text-2xl">${c.flag}</span>
-                <div>
-                  <div class="text-sm font-bold text-white">${c.country}</div>
-                  <div class="text-[11px] text-white/45">${c.code}</div>
+          ${countries.length ? `
+            <div class="grid grid-cols-2 gap-2.5">
+              ${countries.map(c => `
+                <div class="rounded-2xl bg-[#1A1A20] p-3 border border-white/[0.06] flex items-center gap-3">
+                  <span class="text-2xl">${c.flag}</span>
+                  <div>
+                    <div class="text-sm font-bold text-white">${c.country}</div>
+                    <div class="text-[11px] text-white/45">${c.code}</div>
+                  </div>
                 </div>
-              </div>
-            `).join('')}
-          </div>
+              `).join('')}
+            </div>
+          ` : `<p class="text-xs text-white/60">No countries stamped yet. Import your flight logbook to populate your passport.</p>`}
         </div>
       `);
     }
@@ -1721,7 +1814,7 @@ if __name__ == "__main__":
           </div>
           <p class="text-xs text-white/65">Run this local Python FastMCP server to query your <strong>Flight by Schwarz</strong> database from Claude Desktop, Cursor, or Gemini CLI for free:</p>
           <pre class="bg-[#0B0B0E] text-emerald-400 text-[11px] p-3 rounded-xl overflow-x-auto border border-white/10">${snippet}</pre>
-          <button onclick="navigator.clipboard.writeText(\`${snippet.replace(/`/g, '\`')}\`); showToast('MCP server snippet copied')"
+          <button onclick="navigator.clipboard.writeText(\`${snippet.replace(/`/g, '\\`')}\`); showToast('MCP server snippet copied')"
             class="w-full py-2.5 rounded-xl bg-periwinkle text-xs font-bold text-white">Copy Python MCP Server</button>
         </div>
       `);
@@ -1736,10 +1829,12 @@ if __name__ == "__main__":
       showToast('Downloaded flight-by-schwarz-backup.json');
     }
 
-    loadFlights();
-    initGlobe();
-    renderFlightsList();
-    renderProfileOverview();
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFlights();
+      initGlobe();
+      renderFlightsList();
+      renderProfileOverview();
+    });
   </script>
 </body>
 </html>
