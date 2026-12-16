@@ -1148,17 +1148,21 @@
 
     function scheduleCloudPush() {
       const cfg = getGistConfig();
-      if (!cfg.token || !cfg.gistId || cfg.autoSync === false) return;
+      if (!cfg.token || !cfg.gistId || cfg.autoSync === false || flights.length === 0) return;
       clearTimeout(window._cloudPushTimer);
       window._cloudPushTimer = setTimeout(() => {
         pushFlightsToGist(true);
       }, 1200);
     }
 
-    async function pushFlightsToGist(silent = false) {
+    async function pushFlightsToGist(silent = false, allowEmpty = false) {
       const cfg = getGistConfig();
       if (!cfg.token) {
         if (!silent) showToast('Enter a GitHub token first');
+        return false;
+      }
+      if (flights.length === 0 && !allowEmpty) {
+        if (!silent) showToast('Refusing to overwrite Gist with 0 flights');
         return false;
       }
       const payload = {
@@ -3046,26 +3050,83 @@
     }
 
     function confirmClearAllFlights() {
+      const cfg = getGistConfig();
+      const hasCloud = Boolean(cfg.token && cfg.gistId);
       openModal(`
         <div class="space-y-4">
-          <h2 class="text-lg font-bold text-white">Clear all flight data?</h2>
-          <p class="text-xs text-white/65">This removes all ${flights.length} logged flights from this browser so you can start fresh or re-import.</p>
+          <h2 class="text-lg font-bold text-white">Clear flight data?</h2>
+          <p class="text-xs text-white/65">
+            Clears all ${flights.length} logged flights from <strong>this browser only</strong>. Your GitHub Gist cloud backup stays untouched so you can re-pull anytime.
+          </p>
+
+          ${hasCloud ? `
+            <div class="rounded-2xl bg-[#1A1A20] p-3 border border-red-500/20 space-y-2.5">
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="wipe-gist-checkbox" type="checkbox" onchange="toggleWipeGistGuard()"
+                  class="w-4 h-4 accent-red-500" />
+                <span class="text-xs font-semibold text-red-300">Also permanently wipe GitHub Gist cloud data</span>
+              </label>
+              <div id="wipe-gist-confirm-box" class="hidden space-y-2 pt-1">
+                <p class="text-[11px] text-white/60">Type <code class="text-red-400 font-bold">WIPE GIST</code> below to unlock cloud deletion:</p>
+                <input id="wipe-gist-phrase" type="text" oninput="toggleWipeGistGuard()" placeholder="Type WIPE GIST"
+                  class="w-full bg-[#111114] text-white text-xs px-3 py-2 rounded-xl border border-red-500/30 outline-none" />
+              </div>
+            </div>
+          ` : ''}
+
           <div class="flex items-center gap-2.5">
             <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 text-xs font-bold text-white">Cancel</button>
-            <button onclick="clearAllFlights()" class="flex-1 py-2.5 rounded-xl bg-red-500 text-xs font-bold text-white">Clear All</button>
+            <button id="clear-flights-confirm-btn" onclick="clearAllFlights()"
+              class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white transition">Clear Local Only</button>
           </div>
         </div>
       `);
     }
 
-    function clearAllFlights() {
+    function toggleWipeGistGuard() {
+      const cb = document.getElementById('wipe-gist-checkbox');
+      const box = document.getElementById('wipe-gist-confirm-box');
+      const phrase = (document.getElementById('wipe-gist-phrase')?.value || '').trim();
+      const btn = document.getElementById('clear-flights-confirm-btn');
+      if (!btn) return;
+      if (cb?.checked) {
+        box?.classList.remove('hidden');
+        if (phrase === 'WIPE GIST') {
+          btn.disabled = false;
+          btn.className = 'flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold text-white transition';
+          btn.textContent = 'Wipe Local + Gist';
+        } else {
+          btn.disabled = true;
+          btn.className = 'flex-1 py-2.5 rounded-xl bg-red-500/20 text-xs font-bold text-white/40 cursor-not-allowed';
+          btn.textContent = 'Type WIPE GIST';
+        }
+      } else {
+        box?.classList.add('hidden');
+        btn.disabled = false;
+        btn.className = 'flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white transition';
+        btn.textContent = 'Clear Local Only';
+      }
+    }
+
+    async function clearAllFlights() {
+      const cb = document.getElementById('wipe-gist-checkbox');
+      const phrase = (document.getElementById('wipe-gist-phrase')?.value || '').trim();
+      const wipeCloud = Boolean(cb?.checked && phrase === 'WIPE GIST');
+      if (cb?.checked && phrase !== 'WIPE GIST') {
+        showToast('Type WIPE GIST to confirm cloud deletion');
+        return;
+      }
+
       flights = [];
-      saveFlights();
+      saveFlights(true);
+      if (wipeCloud) {
+        await pushFlightsToGist(false, true);
+      }
       closeModal();
       updateGlobeRoutes();
       renderFlightsList();
       renderProfileOverview();
-      showToast('Logbook cleared');
+      showToast(wipeCloud ? 'Cleared local + GitHub Gist data' : 'Cleared local cache (Gist kept safe)');
     }
 
     function prefillQuickFlight(airline, airlineName, orig, origCity, dest, destCity) {
