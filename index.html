@@ -4338,11 +4338,15 @@
           if (res.ok && res.status === 200) {
             const legs = await res.json();
             if (Array.isArray(legs) && legs.length) {
-              const leg = (orig && dest)
-                ? (legs.find(l => l?.departure?.airport?.iata?.toUpperCase() === orig && l?.arrival?.airport?.iata?.toUpperCase() === dest) || legs[0])
-                : legs[0];
-              if (!orig && leg?.departure?.airport?.iata) orig = leg.departure.airport.iata.toUpperCase();
-              if (!dest && leg?.arrival?.airport?.iata) dest = leg.arrival.airport.iata.toUpperCase();
+              const leg = legs.length === 1
+                ? legs[0]
+                : (legs.find(l => {
+                    const oI = l?.departure?.airport?.iata?.toUpperCase();
+                    const dI = l?.arrival?.airport?.iata?.toUpperCase();
+                    return oI && dI && (codes.includes(oI) && codes.includes(dI));
+                  }) || legs[0]);
+              if (leg?.departure?.airport?.iata) orig = leg.departure.airport.iata.toUpperCase();
+              if (leg?.arrival?.airport?.iata) dest = leg.arrival.airport.iata.toUpperCase();
               apiDep = formatAeroLocalTime(leg?.departure?.scheduledTime?.local || '');
               apiArr = formatAeroLocalTime(leg?.arrival?.scheduledTime?.local || '');
               apiAircraft = leg?.aircraft?.model || '';
