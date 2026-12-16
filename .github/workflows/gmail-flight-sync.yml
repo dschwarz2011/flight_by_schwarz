@@ -41,6 +41,7 @@ jobs:
           import base64
           import csv
           import datetime as dt
+          import html
           import io
           import json
           import math
@@ -63,6 +64,45 @@ jobs:
               "PDF", "XML", "CSV", "ZIP", "PNG", "JPG", "HTML", "HTTP",
               "UTC", "GMT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT", "CET", "CEST",
               "GST", "HST", "QST", "VAT", "TAX",
+          }
+
+          COMMON_3LETTER_WORDS = {
+              "THE", "AND", "FOR", "ARE", "BUT", "NOT", "YOU", "ALL", "HAD", "HER", "WAS",
+              "ONE", "OUR", "OUT", "NOW", "NEW", "WAY", "WHO", "USE", "GET", "HAS", "HOW",
+              "OFF", "PER", "VIA", "NON", "TSA", "FAA", "DOT", "VIP", "FAQ", "APP", "WEB",
+              "URL", "SMS", "PNR", "ETA", "ETD", "STD", "STA", "MIN", "HRS", "USA", "INC",
+              "LLC", "LTD", "COM", "ORG", "GOV", "EDU", "FYI", "TBD", "TBA",
+          } | NON_FLIGHT_PREFIXES
+
+          COMMON_PNR_STOPWORDS = {
+              "NUMBER", "EMAIL", "FLIGHT", "TRAVEL", "WINDOW", "PLEASE", "UPDATE", "CHANGE",
+              "CANCEL", "DETAIL", "DETAILS", "STATUS", "RECORD", "LOCATOR", "TICKET", "ONLINE",
+              "MOBILE", "DIRECT", "RETURN", "POINTS", "REWARD", "REWARDS", "MEMBER", "ACCOUNT",
+              "SUBMIT", "VERIFY", "POLICY", "RENTAL", "BAGGAGE", "DOLLARS", "MILES", "HOURS",
+              "MINUTES", "SECONDS", "MONDAY", "TUESDAY", "FRIDAY", "SUNDAY", "AUGUST", "JANUARY",
+              "OCTOBER", "CREDIT", "EXPIRE", "EXPIRES", "NOTICE", "HEADER", "FOOTER", "BUTTON",
+              "CLICK", "CHECKIN", "BOARDING", "ITINERARY", "CONFIRM", "BOOKING", "RESERVE",
+          }
+
+          AIRLINE_DOMAIN_HINTS = {
+              "southwest.com": "WN",
+              "ifly.southwest.com": "WN",
+              "united.com": "UA",
+              "delta.com": "DL",
+              "aa.com": "AA",
+              "americanairlines.com": "AA",
+              "alaskaair.com": "AS",
+              "jetblue.com": "B6",
+              "spirit.com": "NK",
+              "flyfrontier.com": "F9",
+              "hawaiianairlines.com": "HA",
+              "allegiantair.com": "G4",
+              "aircanada.com": "AC",
+              "ba.com": "BA",
+              "britishairways.com": "BA",
+              "lufthansa.com": "LH",
+              "airfrance.com": "AF",
+              "klm.com": "KL",
           }
 
           MONTH_MAP = {
@@ -101,7 +141,8 @@ jobs:
                   except (TypeError, ValueError):
                       continue
                   city = (row.get("municipality") or row.get("name") or iata).strip()
-                  coords[iata] = (lat, lon, city)
+                  name = (row.get("name") or city).strip()
+                  coords[iata] = (lat, lon, city, name, ftype)
 
               if not coords:
                   raise RuntimeError("Dynamic airport load returned empty airport map; aborting sync.")
@@ -117,6 +158,8 @@ jobs:
 
               name_to_iata = {}
               iata_to_names = {}
+              iata_display_name = {}
+              generic_short_names = {"united", "american", "delta", "spirit", "frontier", "allegiant", "hawaiian", "southwest", "alaska", "british", "virgin", "national", "pacific", "atlantic", "express", "regional"}
               reader = csv.reader(io.StringIO(raw))
               for row in reader:
                   if len(row) < 4:
@@ -125,23 +168,28 @@ jobs:
                   if len(iata) != 2 or not iata.isalpha():
                       continue
                   active = (row[7] or "").strip().upper() if len(row) > 7 else "Y"
+                  if active != "Y":
+                      continue
                   iata_to_names.setdefault(iata, set())
+                  raw_display = re.sub(r"\s+", " ", (row[1] or "").strip())
+                  if raw_display and iata not in iata_display_name:
+                      iata_display_name[iata] = raw_display
                   for candidate in (row[1], row[2]):
                       clean_name = re.sub(r"\s+", " ", (candidate or "").strip().lower())
                       if not clean_name or clean_name in ("\\n", "n/a", "none") or len(clean_name) < 4:
                           continue
                       iata_to_names[iata].add(clean_name)
-                      if active == "Y" or clean_name not in name_to_iata:
+                      if clean_name not in name_to_iata:
                           name_to_iata[clean_name] = iata
-                      short_name = re.sub(r"\b(airlines?|airways?|air|aviation|group)\b", "", clean_name)
+                      short_name = re.sub(r"\b(airlines?|airways?|air|aviation|group|lines)\b", "", clean_name)
                       short_name = re.sub(r"\s+", " ", short_name).strip()
-                      if len(short_name) >= 5 and (active == "Y" or short_name not in name_to_iata):
+                      if len(short_name) >= 5 and short_name not in generic_short_names and short_name not in name_to_iata:
                           name_to_iata[short_name] = iata
                           iata_to_names[iata].add(short_name)
 
               if not name_to_iata:
                   raise RuntimeError("Dynamic airline load returned empty airline map; aborting sync.")
-              return name_to_iata, iata_to_names
+              return name_to_iata, iata_to_names, iata_display_name
 
           def load_openflights_backup():
               planes = {}
@@ -255,71 +303,161 @@ jobs:
                   est_dur,
               )
 
-          def has_confirmation_code(text):
+          def extract_confirmation_code(text):
               patterns = (
-                  r"\b(?:confirmation\s*(?:code|number|no|#)?|record\s*locator|pnr|booking\s*(?:ref(?:erence)?|code)|itinerary\s*#?)\s*[:#\-]?\s*[A-Z0-9]{5,8}\b",
-                  r"\b[A-Z0-9]{6}\b(?=.{0,45}\b(?:confirmation|record locator|pnr|booking)\b)",
+                  r"(?i:\b(?:confirmation\s*(?:code|number|no\.?|#)?|record\s*locator|pnr|booking\s*(?:ref(?:erence)?|code)|reservation\s*(?:code|number|#)|itinerary\s*#?)\b)\s*(?:is\s+)?[:#\-]?\s*([A-Z0-9]{5,8})\b",
+                  r"\b([A-Z0-9]{6})\b(?=\s*[-–|·]?\s*(?i:confirmation|record\s*locator|pnr|booking\s*(?:ref|code)))",
               )
-              return any(re.search(p, text, re.I) for p in patterns)
+              for pat in patterns:
+                  for m in re.finditer(pat, text):
+                      code = m.group(1).strip()
+                      if code in COMMON_PNR_STOPWORDS:
+                          continue
+                      if len(code) < 5 or len(code) > 8:
+                          continue
+                      # Pure-letter 5-8 char tokens that aren't 6-char PNRs are almost always English words
+                      if code.isalpha() and len(code) != 6:
+                          continue
+                      return code
+              return None
 
-          def detect_airline_code(text, airline_codes):
+          def detect_airline_code(text, airline_codes, sender=""):
+              sender_lower = (sender or "").lower()
+              for domain, code in AIRLINE_DOMAIN_HINTS.items():
+                  if domain in sender_lower:
+                      return code
+
               lower_text = re.sub(r"\s+", " ", text.lower())
               for name in sorted(airline_codes.keys(), key=len, reverse=True):
                   if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", lower_text):
                       return airline_codes[name]
               return None
 
-          def extract_flight_number(text, airline_codes, iata_to_names):
-              labeled_carrier = re.search(r"\b(?:flight|flt)\s*[:#\-]?\s*([A-Z]{2})\s?(\d{1,4})\b", text, re.I)
+          def extract_flight_number(text, airline_codes, iata_to_names, detected_airline=None):
+              labeled_carrier = re.search(
+                  r"(?i:\b(?:flight|flt)\s*(?:no\.?|number|#)?\s*[:#\-]?\s*)([A-Z]{2})\s?(\d{1,4})\b(?!\s*:)",
+                  text,
+              )
               if labeled_carrier:
-                  return f"{labeled_carrier.group(1).upper()}{labeled_carrier.group(2)}"
+                  carrier, num = labeled_carrier.group(1).upper(), labeled_carrier.group(2)
+                  if f"{carrier}{num}" not in NON_FLIGHT_PREFIXES:
+                      return f"{carrier}{num}"
 
-              for match in re.finditer(r"\b([A-Z]{2})\s?(\d{1,4})\b", text):
+              if detected_airline:
+                  carrier_match = re.search(
+                      rf"\b({re.escape(detected_airline)})\s?(\d{{1,4}})\b(?!\s*[:.%])",
+                      text,
+                  )
+                  if carrier_match:
+                      return f"{carrier_match.group(1).upper()}{carrier_match.group(2)}"
+
+                  bare_num = re.search(
+                      r"(?i:\b(?:flight|flt)\s*(?:no\.?|number|#)?\s*[:#\-]?\s*)(\d{1,4})\b(?!\s*[:.%])",
+                      text,
+                  )
+                  if bare_num:
+                      return f"{detected_airline}{bare_num.group(1)}"
+
+              for match in re.finditer(r"\b([A-Z]{2})\s?(\d{1,4})\b(?!\s*[:.%])", text):
                   carrier, num = match.group(1).upper(), match.group(2)
-                  start_ctx = text[max(0, match.start() - 16):match.start()].upper()
+                  start_ctx = text[max(0, match.start() - 20):match.start()].upper()
                   end_ctx = text[match.end():min(len(text), match.end() + 24)].upper()
                   ctx = f"{start_ctx} {end_ctx}"
-                  if any(tok in ctx for tok in ("USD", "EUR", "GBP", "CAD", "AUD", "TAX", "GST", "HST", "FEE", "TOTAL")):
+                  if any(tok in ctx for tok in ("USD", "EUR", "GBP", "CAD", "AUD", "TAX", "GST", "HST", "FEE", "TOTAL", "PTS", "POINTS", "MILES")):
                       continue
                   if f"{carrier}{num}" in NON_FLIGHT_PREFIXES:
                       continue
-                  if re.search(r"\b(?:FLIGHT|FLT|DEPART|ARRIV|GATE|TERMINAL|BOARDING)\b", ctx) or carrier in iata_to_names:
+                  has_flight_ctx = bool(re.search(r"\b(?:FLIGHT|FLT)\b", ctx))
+                  if carrier in iata_to_names and (has_flight_ctx or detected_airline == carrier):
                       return f"{carrier}{num}"
-
-              bare_num = re.search(r"\b(?:flight|flt)\s*#?\s*[:#\-]?\s*(\d{1,4})\b", text, re.I)
-              if bare_num:
-                  detected = detect_airline_code(text, airline_codes)
-                  if detected:
-                      return f"{detected}{bare_num.group(1)}"
 
               return None
 
+          def _airport_city_matches(context_text, airport_entry):
+              if not context_text or not airport_entry:
+                  return False
+              _, _, city, name, _ = airport_entry
+              ctx_lower = context_text.lower()
+              for field in (city, name):
+                  for word in re.findall(r"[a-z]{4,}", field.lower()):
+                      if word in ("airport", "international", "regional", "municipal", "field", "airfield"):
+                          continue
+                      if word in ctx_lower:
+                          return True
+              return False
+
+          def _is_valid_airport_code(code, airport_coords, context_text=""):
+              if code not in airport_coords or code in NON_FLIGHT_PREFIXES:
+                  return False
+              entry = airport_coords[code]
+              ftype = entry[4]
+              if code in COMMON_3LETTER_WORDS:
+                  return _airport_city_matches(context_text, entry)
+              if ftype in ("large_airport", "medium_airport"):
+                  return True
+              return _airport_city_matches(context_text, entry)
+
           def extract_route_pair(text, airport_coords):
+              # 1. Parenthetical airport codes like "Houston (HOU)" or "Dallas, TX (DAL)"
+              paren_codes = []
+              for m in re.finditer(r"([A-Za-z][A-Za-z\s\.,\-']{2,40})\s*\(([A-Z]{3})\)", text):
+                  city_ctx, code = m.group(1), m.group(2)
+                  if _is_valid_airport_code(code, airport_coords, city_ctx):
+                      if not paren_codes or paren_codes[-1] != code:
+                          paren_codes.append(code)
+              if len(paren_codes) >= 2 and paren_codes[0] != paren_codes[1]:
+                  return paren_codes[0], paren_codes[1]
+
+              # 2. Explicit uppercase route pairs (codes MUST be uppercase; connectors can be lowercase)
               route_patterns = (
-                  r"\b([A-Z]{3})\s*(?:->|→|–|—|to)\s*([A-Z]{3})\b",
-                  r"\bfrom\s+([A-Z]{3})\s+to\s+([A-Z]{3})\b",
+                  r"\b([A-Z]{3})\s*(?:->|→|–|—|(?i:to))\s*([A-Z]{3})\b",
+                  r"(?i:\bfrom\s+)([A-Z]{3})(?i:\s+to\s+)([A-Z]{3})\b",
               )
               for pat in route_patterns:
-                  for m in re.finditer(pat, text, re.I):
-                      o, d = m.group(1).upper(), m.group(2).upper()
-                      if o != d and o in airport_coords and d in airport_coords:
-                          if o not in NON_FLIGHT_PREFIXES and d not in NON_FLIGHT_PREFIXES:
-                              return o, d
+                  for m in re.finditer(pat, text):
+                      o, d = m.group(1), m.group(2)
+                      if o != d and _is_valid_airport_code(o, airport_coords, text) and _is_valid_airport_code(d, airport_coords, text):
+                          return o, d
 
+              # 3. Departure / Arrival labeled uppercase codes
               dep_codes = [
-                  c for m in re.finditer(r"\b(?:departs?|departing\s+from|origin)\b.{0,30}\b([A-Z]{3})\b", text, re.I)
-                  for c in [m.group(1).upper()]
-                  if c in airport_coords and c not in NON_FLIGHT_PREFIXES
+                  m.group(1)
+                  for m in re.finditer(r"(?i:\b(?:departs?|departing\s+from|origin)\b).{0,35}\b([A-Z]{3})\b", text)
+                  if _is_valid_airport_code(m.group(1), airport_coords, m.group(0))
               ]
               arr_codes = [
-                  c for m in re.finditer(r"\b(?:arrives?|arriving\s+(?:at|in)|destination)\b.{0,30}\b([A-Z]{3})\b", text, re.I)
-                  for c in [m.group(1).upper()]
-                  if c in airport_coords and c not in NON_FLIGHT_PREFIXES
+                  m.group(1)
+                  for m in re.finditer(r"(?i:\b(?:arrives?|arriving\s+(?:at|in)|destination)\b).{0,35}\b([A-Z]{3})\b", text)
+                  if _is_valid_airport_code(m.group(1), airport_coords, m.group(0))
               ]
               if dep_codes and arr_codes and dep_codes[0] != arr_codes[0]:
                   return dep_codes[0], arr_codes[0]
 
               return None, None
+
+          def is_likely_flight_email(text, subject, conf_code, flight_no, orig, dest):
+              if not conf_code or not flight_no or not orig or not dest:
+                  return False
+
+              if re.search(r"\b(ferry|train|rail|eurostar|renfe|amtrak|cruise)\b", text, re.I) and not re.search(r"\b(flight|boarding pass|gate|terminal)\b", text, re.I):
+                  return False
+
+              itinerary_signals = 0
+              if re.search(r"\b(flight|itinerary|boarding|e-ticket|ticket\s*number|check-in|nonstop|layover)\b", text, re.I):
+                  itinerary_signals += 1
+              if re.search(r"\b(departs?|departure|arrives?|arrival|origin|destination)\b", text, re.I):
+                  itinerary_signals += 1
+              if re.search(r"\b(passenger|traveler|seat|gate|terminal|baggage|carry-on)\b", text, re.I):
+                  itinerary_signals += 1
+              if re.search(r"\b\d{1,2}:\d{2}\s*(?:AM|PM)\b", text, re.I):
+                  itinerary_signals += 1
+
+              # Reject marketing/promo blasts that happen to mention a keyword or code
+              is_promo = bool(re.search(r"\b(unsubscribe|view in browser|manage email preferences|promotional|limited time offer|earn\s+\d[\d,]*\s+(?:points|miles))\b", text, re.I))
+              if is_promo and itinerary_signals < 3:
+                  return False
+
+              return itinerary_signals >= 2
 
           def extract_flight_date(text, fallback_str):
               iso_match = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
@@ -381,17 +519,27 @@ jobs:
               return build("gmail", "v1", credentials=creds, cache_discovery=False)
 
           def extract_text(payload, subject=""):
-              parts_text = [subject.strip()] if subject and subject.strip() else []
+              plain_parts = []
+              html_parts = []
+
               def walk(part):
-                  mime = part.get("mimeType", "")
+                  mime = (part.get("mimeType") or "").lower()
                   data = part.get("body", {}).get("data")
-                  if data and ("text/plain" in mime or "text/html" in mime):
+                  if data:
                       decoded = base64.urlsafe_b64decode(data).decode("utf-8", errors="ignore")
-                      clean = re.sub(r"<[^>]+>", " ", decoded)
-                      parts_text.append(re.sub(r"\s+", " ", clean))
+                      if "text/plain" in mime:
+                          plain_parts.append(re.sub(r"\s+", " ", decoded).strip())
+                      elif "text/html" in mime:
+                          stripped = re.sub(r"(?is)<(script|style|head)\b[^>]*>.*?</\1>", " ", decoded)
+                          stripped = re.sub(r"<[^>]+>", " ", stripped)
+                          stripped = html.unescape(stripped)
+                          html_parts.append(re.sub(r"\s+", " ", stripped).strip())
                   for child in part.get("parts", []) or []:
                       walk(child)
+
               walk(payload or {})
+              body_parts = plain_parts if any(len(p) > 40 for p in plain_parts) else (plain_parts + html_parts)
+              parts_text = ([subject.strip()] if subject and subject.strip() else []) + [p for p in body_parts if p]
               return "\n".join(parts_text)
 
           def fetch_gist_state(gist_id, gh_pat):
@@ -452,7 +600,7 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as resp:
                   resp.read()
 
-          def sync_account(label_name, refresh_token, gist_id, gh_pat, airport_coords, airline_codes, iata_to_names, planes_map, routes_map, sync_label):
+          def sync_account(label_name, refresh_token, gist_id, gh_pat, airport_coords, airline_codes, iata_to_names, iata_display_name, planes_map, routes_map, sync_label):
               if not refresh_token or not gist_id:
                   print(f"[{label_name}] Skipped: missing refresh token or Gist ID.")
                   return
@@ -481,6 +629,7 @@ jobs:
               today_str = dt.date.today().isoformat()
               added = 0
               skipped_no_conf = 0
+              skipped_non_flight = 0
               max_msg_epoch = cutoff_epoch
               merged_flights = list(existing_flights)
 
@@ -494,76 +643,79 @@ jobs:
                   payload = msg.get("payload") or {}
                   headers = payload.get("headers") or []
                   subject = next((h.get("value", "") for h in headers if h.get("name", "").lower() == "subject"), "")
+                  sender = next((h.get("value", "") for h in headers if h.get("name", "").lower() == "from"), "")
                   text = extract_text(payload, subject)
-                  if re.search(r"\b(ferry|train|rail|eurostar|renfe)\b", text, re.I) and not re.search(r"\b(flight|boarding pass|gate)\b", text, re.I):
-                      continue
 
-                  if not has_confirmation_code(text):
+                  conf_code = extract_confirmation_code(text)
+                  if not conf_code:
                       skipped_no_conf += 1
                       continue
 
-                  flight_no = extract_flight_number(text, airline_codes, iata_to_names)
+                  detected_airline = detect_airline_code(text, airline_codes, sender)
+                  flight_no = extract_flight_number(text, airline_codes, iata_to_names, detected_airline)
                   orig, dest = extract_route_pair(text, airport_coords)
+                  if not is_likely_flight_email(text, subject, conf_code, flight_no, orig, dest):
+                      skipped_non_flight += 1
+                      continue
+
                   flight_date = extract_flight_date(text, today_str)
-                  detected_airline = detect_airline_code(text, airline_codes)
+                  carrier_code = detected_airline or (flight_no[:2] if flight_no[:2].isalpha() else "")
+                  if detected_airline and not flight_no[:2].isalpha():
+                      flight_no = f"{detected_airline}{flight_no}"
+                  dedup_key = f"{flight_date}|{flight_no}|{orig}|{dest}"
+                  if dedup_key in seen_keys:
+                      continue
+                  seen_keys.add(dedup_key)
 
-                  if flight_no and orig and dest:
-                      carrier_code = detected_airline or (flight_no[:2] if flight_no[:2].isalpha() else "")
-                      if detected_airline and not flight_no[:2].isalpha():
-                          flight_no = f"{detected_airline}{flight_no}"
-                      dedup_key = f"{flight_date}|{flight_no}|{orig}|{dest}"
-                      if dedup_key in seen_keys:
-                          continue
-                      seen_keys.add(dedup_key)
+                  o_lat, o_lon, o_city, _, _ = airport_coords[orig]
+                  d_lat, d_lon, d_city, _, _ = airport_coords[dest]
+                  dist = haversine_miles(o_lat, o_lon, d_lat, d_lon)
+                  dep_time, arr_time, dur_min = extract_flight_times(text, dist)
 
-                      o_lat, o_lon, o_city = airport_coords[orig]
-                      d_lat, d_lon, d_city = airport_coords[dest]
-                      dist = haversine_miles(o_lat, o_lon, d_lat, d_lon)
-                      dep_time, arr_time, dur_min = extract_flight_times(text, dist)
-
-                      aircraft_name = ""
-                      for eq_list in routes_map.get(f"{carrier_code}|{orig}|{dest}", []):
-                          for tok in eq_list.split():
-                              if tok.upper() in planes_map:
-                                  aircraft_name = planes_map[tok.upper()]
-                                  break
-                          if aircraft_name:
+                  aircraft_name = ""
+                  for eq_list in routes_map.get(f"{carrier_code}|{orig}|{dest}", []):
+                      for tok in eq_list.split():
+                          if tok.upper() in planes_map:
+                              aircraft_name = planes_map[tok.upper()]
                               break
+                      if aircraft_name:
+                          break
 
-                      merged_flights.insert(0, {
-                          "id": f"gm-{m['id']}-{added}",
-                          "tripId": f"trip-gm-{m['id']}",
-                          "tripTitle": f"{o_city} → {d_city}",
-                          "date": flight_date,
-                          "airline": carrier_code,
-                          "airlineName": carrier_code,
-                          "flightNo": flight_no,
-                          "orig": orig,
-                          "dest": dest,
-                          "depTime": dep_time,
-                          "arrTime": arr_time,
-                          "dayOffset": 0,
-                          "status": "Active" if flight_date > today_str else "Finished",
-                          "statusLabel": "On time",
-                          "cabinClass": "Economy",
-                          "aircraft": aircraft_name,
-                          "seat": "",
-                          "pnr": "",
-                          "distanceMi": dist,
-                          "durationMin": dur_min,
-                      })
-                      added += 1
+                  merged_flights.insert(0, {
+                      "id": f"gm-{m['id']}-{added}",
+                      "tripId": f"trip-gm-{m['id']}",
+                      "tripTitle": f"{o_city} → {d_city}",
+                      "date": flight_date,
+                      "airline": carrier_code,
+                      "airlineName": iata_display_name.get(carrier_code, carrier_code),
+                      "flightNo": flight_no,
+                      "orig": orig,
+                      "dest": dest,
+                      "depTime": dep_time,
+                      "arrTime": arr_time,
+                      "dayOffset": 0,
+                      "status": "Active" if flight_date > today_str else "Finished",
+                      "statusLabel": "On time",
+                      "cabinClass": "Economy",
+                      "aircraft": aircraft_name,
+                      "seat": "",
+                      "pnr": conf_code,
+                      "distanceMi": dist,
+                      "durationMin": dur_min,
+                  })
+                  added += 1
 
               next_epoch = max(max_msg_epoch, run_start_epoch)
               if added > 0 or last_synced_epoch is None:
                   patch_gist_state(gist_id, gh_pat, original_count, merged_flights, next_epoch)
               print(
                   f"[{label_name}] Cutoff={cutoff_epoch}; msgs={len(messages)}; "
-                  f"skipped_no_conf={skipped_no_conf}; added={added}; total={len(merged_flights)}; next_epoch={next_epoch}."
+                  f"skipped_no_conf={skipped_no_conf}; skipped_non_flight={skipped_non_flight}; "
+                  f"added={added}; total={len(merged_flights)}; next_epoch={next_epoch}."
               )
 
           airport_coords = load_airport_coords()
-          airline_codes, iata_to_names = load_airline_codes()
+          airline_codes, iata_to_names, iata_display_name = load_airline_codes()
           planes_map, routes_map = load_openflights_backup()
           sync_label = os.environ.get("GMAIL_SYNC_LABEL", "FlightSync").strip() or "FlightSync"
           print(
@@ -571,6 +723,6 @@ jobs:
               f"querying label:{sync_label}."
           )
           gh_pat = os.environ["GH_PAT"]
-          sync_account("Dmitriy", os.environ.get("GMAIL_REFRESH_TOKEN", ""), os.environ.get("GIST_ID", ""), gh_pat, airport_coords, airline_codes, iata_to_names, planes_map, routes_map, sync_label)
-          sync_account("Brittany", os.environ.get("GMAIL_REFRESH_TOKEN_BRITTANY", ""), os.environ.get("GIST_ID_BRITTANY", ""), gh_pat, airport_coords, airline_codes, iata_to_names, planes_map, routes_map, sync_label)
+          sync_account("Dmitriy", os.environ.get("GMAIL_REFRESH_TOKEN", ""), os.environ.get("GIST_ID", ""), gh_pat, airport_coords, airline_codes, iata_to_names, iata_display_name, planes_map, routes_map, sync_label)
+          sync_account("Brittany", os.environ.get("GMAIL_REFRESH_TOKEN_BRITTANY", ""), os.environ.get("GIST_ID_BRITTANY", ""), gh_pat, airport_coords, airline_codes, iata_to_names, iata_display_name, planes_map, routes_map, sync_label)
           EOF
