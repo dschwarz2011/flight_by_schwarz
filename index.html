@@ -971,8 +971,9 @@
     }
 
     const STORAGE_KEY = 'flight_by_schwarz_clean_v1';
-    const GIST_CFG_KEY = 'flight_by_schwarz_gist_cfg_v1';
-    const FLIGHT_LOOKUP_PROXY_URL = 'https://flight-sync-dispatcher.dschwarz2011.workers.dev/lookup';
+    const GIST_CFG_KEY = 'flight_by_schwarz_auth_v1';
+    const WORKER_BASE_URL = 'https://flight-sync-dispatcher.dschwarz2011.workers.dev';
+    const FLIGHT_LOOKUP_PROXY_URL = `${WORKER_BASE_URL}/lookup`;
     const GIST_FILENAME = 'flight-by-schwarz-db.json';
 
     let flights = [];
@@ -1101,21 +1102,26 @@
       updateCloudSyncBadge();
     }
 
+    function isCloudConnected() {
+      const cfg = getGistConfig();
+      return Boolean(cfg.sessionToken);
+    }
+
     function updateCloudSyncBadge() {
       const badge = document.getElementById('cloud-sync-badge');
       const sub = document.getElementById('cloud-sync-subtext');
       if (!badge || !sub) return;
       const cfg = getGistConfig();
-      if (cfg.token && cfg.gistId) {
+      if (cfg.sessionToken) {
         badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400';
-        badge.textContent = 'Connected';
+        badge.textContent = cfg.displayName || cfg.username || 'Signed In';
         sub.textContent = cfg.lastSynced
-          ? `Last synced ${cfg.lastSynced} · Gist ${cfg.gistId.slice(0, 7)}…`
-          : `Auto-sync active · Gist ${cfg.gistId.slice(0, 7)}…`;
+          ? `Last synced ${cfg.lastSynced} · Auto-sync ${cfg.autoSync !== false ? 'on' : 'off'}`
+          : `Auto-sync active for ${cfg.displayName || cfg.username || 'your account'}`;
       } else {
         badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white/60';
-        badge.textContent = 'Not Connected';
-        sub.textContent = 'Auto-save & sync flights across devices via private Gist';
+        badge.textContent = 'Sign In';
+        sub.textContent = 'Sign in once to sync your flights across devices';
       }
     }
 
@@ -1148,7 +1154,7 @@
 
     function scheduleCloudPush() {
       const cfg = getGistConfig();
-      if (!cfg.token || !cfg.gistId || cfg.autoSync === false || flights.length === 0) return;
+      if (!cfg.sessionToken || cfg.autoSync === false || flights.length === 0) return;
       clearTimeout(window._cloudPushTimer);
       window._cloudPushTimer = setTimeout(() => {
         pushFlightsToGist(true);
@@ -1157,59 +1163,44 @@
 
     async function pushFlightsToGist(silent = false, allowEmpty = false) {
       const cfg = getGistConfig();
-      if (!cfg.token) {
-        if (!silent) showToast('Enter a GitHub token first');
+      if (!cfg.sessionToken) {
+        if (!silent) showToast('Sign in to Cloud Sync first');
         return false;
       }
       if (flights.length === 0 && !allowEmpty) {
-        if (!silent) showToast('Refusing to overwrite Gist with 0 flights');
+        if (!silent) showToast('Refusing to overwrite cloud backup with 0 flights');
         return false;
       }
-      const payload = {
-        description: 'Flight by Schwarz — Personal Cloud Flight Database',
-        public: false,
-        files: {
-          [GIST_FILENAME]: {
-            content: JSON.stringify({
-              updatedAt: new Date().toISOString(),
-              count: flights.length,
-              flights
-            }, null, 2)
-          }
-        }
-      };
 
       try {
-        const isUpdate = Boolean(cfg.gistId);
-        const url = isUpdate
-          ? `https://api.github.com/gists/${cfg.gistId}`
-          : 'https://api.github.com/gists';
-        const res = await fetch(url, {
-          method: isUpdate ? 'PATCH' : 'POST',
+        const res = await fetch(`${WORKER_BASE_URL}/flights`, {
+          method: 'POST',
           headers: {
-            'Accept': 'application/vnd.github+json',
-            'Authorization': `Bearer ${cfg.token.trim()}`,
-            'X-GitHub-Api-Version': '2026-03-10',
+            'Authorization': `Bearer ${cfg.sessionToken}`,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ flights, allowEmpty })
         });
+        if (res.status === 401) {
+          localStorage.removeItem(GIST_CFG_KEY);
+          updateCloudSyncBadge();
+          if (!silent) showToast('Session expired — please sign in again');
+          return false;
+        }
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.message || `HTTP ${res.status}`);
         }
-        const data = await res.json();
         const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         setGistConfig({
           ...cfg,
-          gistId: data.id,
           autoSync: cfg.autoSync !== false,
           lastSynced: nowStr
         });
-        if (!silent) showToast(`Synced ${flights.length} flights to GitHub Gist`);
+        if (!silent) showToast(`Synced ${flights.length} flights to cloud`);
         return true;
       } catch (err) {
-        console.error('Gist push failed:', err);
+        console.error('Cloud push failed:', err);
         if (!silent) showToast(`Sync failed: ${err.message}`);
         return false;
       }
@@ -1217,34 +1208,29 @@
 
     async function pullFlightsFromGist(silent = false) {
       const cfg = getGistConfig();
-      if (!cfg.token || !cfg.gistId) {
-        if (!silent) showToast('Token and Gist ID required to pull');
+      if (!cfg.sessionToken) {
+        if (!silent) showToast('Sign in to Cloud Sync first');
         return false;
       }
       try {
-        const res = await fetch(`https://api.github.com/gists/${cfg.gistId.trim()}`, {
+        const res = await fetch(`${WORKER_BASE_URL}/flights`, {
           headers: {
-            'Accept': 'application/vnd.github+json',
-            'Authorization': `Bearer ${cfg.token.trim()}`,
-            'X-GitHub-Api-Version': '2026-03-10'
+            'Authorization': `Bearer ${cfg.sessionToken}`
           }
         });
+        if (res.status === 401) {
+          localStorage.removeItem(GIST_CFG_KEY);
+          updateCloudSyncBadge();
+          if (!silent) showToast('Session expired — please sign in again');
+          return false;
+        }
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.message || `HTTP ${res.status}`);
         }
-        const data = await res.json();
-        const fileObj = data.files?.[GIST_FILENAME] || Object.values(data.files || {})[0];
-        if (!fileObj || !fileObj.content) throw new Error('No flight JSON found in Gist');
-
-        let rawContent = fileObj.content;
-        if (fileObj.truncated && fileObj.raw_url) {
-          const rawRes = await fetch(fileObj.raw_url);
-          rawContent = await rawRes.text();
-        }
-        const parsed = JSON.parse(rawContent);
+        const parsed = await res.json();
         const remoteFlights = Array.isArray(parsed) ? parsed : (parsed.flights || []);
-        if (!Array.isArray(remoteFlights)) throw new Error('Invalid Gist JSON format');
+        if (!Array.isArray(remoteFlights)) throw new Error('Invalid cloud database format');
 
         flights = remoteFlights.map(normalizeFlightRecord);
         saveFlights(true);
@@ -1253,10 +1239,10 @@
         updateGlobeRoutes();
         renderFlightsList();
         renderProfileOverview();
-        if (!silent) showToast(`Pulled ${flights.length} flights from GitHub Gist`);
+        if (!silent) showToast(`Pulled ${flights.length} flights from cloud`);
         return true;
       } catch (err) {
-        console.error('Gist pull failed:', err);
+        console.error('Cloud pull failed:', err);
         if (!silent) showToast(`Pull failed: ${err.message}`);
         return false;
       }
@@ -1264,89 +1250,127 @@
 
     function openCloudSyncModal() {
       const cfg = getGistConfig();
+      if (cfg.sessionToken) {
+        openModal(`
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-lg font-bold text-white">Cloud Sync</h2>
+                <p class="text-xs text-white/55">Signed in as <strong class="text-white">${escapeHtml(cfg.displayName || cfg.username || 'User')}</strong></p>
+              </div>
+              <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+            </div>
+
+            <div class="rounded-2xl bg-[#1A1A20] p-3.5 border border-white/10 space-y-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-white/60">Status</span>
+                <span class="text-emerald-400 font-semibold">${cfg.lastSynced ? `Last synced ${escapeHtml(cfg.lastSynced)}` : 'Connected'}</span>
+              </div>
+              <label class="flex items-center justify-between pt-1 cursor-pointer">
+                <span class="text-xs text-white/80 font-medium">Auto-sync whenever flights change</span>
+                <input id="gist-autosync-input" type="checkbox" ${cfg.autoSync !== false ? 'checked' : ''}
+                  onchange="toggleCloudAutoSync(this.checked)" class="w-4 h-4 accent-[#6E75F7]" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="pullFlightsFromGist(false).then(ok => { if (ok) closeModal(); })" class="py-3 rounded-xl bg-periwinkle text-xs font-bold text-white">
+                Sync Now (Pull)
+              </button>
+              <button onclick="pushFlightsToGist(false)" class="py-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">
+                Push Changes
+              </button>
+            </div>
+
+            <button onclick="disconnectGistSync()" class="w-full py-2 text-xs font-semibold text-red-400 hover:text-red-300">
+              Sign Out on This Device
+            </button>
+          </div>
+        `);
+        return;
+      }
+
       openModal(`
-        <div class="space-y-4">
+        <form onsubmit="submitCloudLogin(event)" autocomplete="on" class="space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <h2 class="text-lg font-bold text-white">GitHub Gist Cloud Sync</h2>
-              <p class="text-xs text-white/55">Private, free multi-device database backup</p>
+              <h2 class="text-lg font-bold text-white">Sign In to Cloud Sync</h2>
+              <p class="text-xs text-white/55">Syncs your personal flight logbook automatically</p>
             </div>
-            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+            <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
 
           <div class="rounded-2xl bg-[#1A1A20] p-3.5 border border-white/10 space-y-3">
             <div>
-              <label class="block text-[11px] font-semibold text-white/65 mb-1">GitHub Personal Access Token (Classic with <code class="text-periwinkle">gist</code> scope)</label>
-              <input id="gist-token-input" type="password" value="${escapeHtml(cfg.token || '')}" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+              <label class="block text-[11px] font-semibold text-white/65 mb-1">Username</label>
+              <input id="cloud-username-input" name="username" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off"
+                placeholder="dmitriy or brittany"
                 class="w-full bg-[#111114] text-white text-xs px-3 py-2.5 rounded-xl border border-white/10 focus:border-periwinkle outline-none" />
             </div>
 
             <div>
-              <label class="block text-[11px] font-semibold text-white/65 mb-1">Gist ID <span class="text-white/40">(leave blank on first device to auto-create)</span></label>
-              <div class="flex gap-2">
-                <input id="gist-id-input" type="text" value="${escapeHtml(cfg.gistId || '')}" placeholder="Auto-generated after first Push"
-                  class="flex-1 bg-[#111114] text-white text-xs px-3 py-2.5 rounded-xl border border-white/10 focus:border-periwinkle outline-none" />
-                ${cfg.gistId ? `<button type="button" onclick="navigator.clipboard.writeText('${escapeHtml(cfg.gistId)}'); showToast('Gist ID copied')"
-                  class="px-3 rounded-xl bg-white/10 text-xs font-bold text-white">Copy</button>` : ''}
-              </div>
+              <label class="block text-[11px] font-semibold text-white/65 mb-1">Password</label>
+              <input id="cloud-password-input" name="password" type="password" required autocomplete="current-password"
+                placeholder="Enter your password"
+                class="w-full bg-[#111114] text-white text-xs px-3 py-2.5 rounded-xl border border-white/10 focus:border-periwinkle outline-none" />
             </div>
-
-            <label class="flex items-center justify-between pt-1 cursor-pointer">
-              <span class="text-xs text-white/80 font-medium">Auto-push whenever flights change</span>
-              <input id="gist-autosync-input" type="checkbox" ${cfg.autoSync !== false ? 'checked' : ''}
-                class="w-4 h-4 accent-[#6E75F7]" />
-            </label>
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5">
-            <button onclick="saveAndPushGist()" class="py-3 rounded-xl bg-periwinkle text-xs font-bold text-white">
-              Save & Push to Cloud
-            </button>
-            <button onclick="saveAndPullGist()" class="py-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">
-              Pull from Cloud
-            </button>
-          </div>
-
-          ${cfg.token ? `
-            <button onclick="disconnectGistSync()" class="w-full py-2 text-xs font-semibold text-red-400 hover:text-red-300">
-              Disconnect Cloud Sync on This Device
-            </button>
-          ` : ''}
-        </div>
+          <button id="cloud-login-btn" type="submit" class="w-full py-3 rounded-xl bg-periwinkle text-xs font-bold text-white">
+            Sign In & Sync
+          </button>
+        </form>
       `);
     }
 
-    async function saveAndPushGist() {
-      const token = (document.getElementById('gist-token-input')?.value || '').trim();
-      const gistId = (document.getElementById('gist-id-input')?.value || '').trim();
-      const autoSync = Boolean(document.getElementById('gist-autosync-input')?.checked);
-      if (!token) {
-        showToast('Please paste your GitHub token');
-        return;
-      }
-      setGistConfig({ ...getGistConfig(), token, gistId, autoSync });
-      const ok = await pushFlightsToGist(false);
-      if (ok) openCloudSyncModal();
+    function toggleCloudAutoSync(enabled) {
+      setGistConfig({ ...getGistConfig(), autoSync: Boolean(enabled) });
     }
 
-    async function saveAndPullGist() {
-      const token = (document.getElementById('gist-token-input')?.value || '').trim();
-      const gistId = (document.getElementById('gist-id-input')?.value || '').trim();
-      const autoSync = Boolean(document.getElementById('gist-autosync-input')?.checked);
-      if (!token || !gistId) {
-        showToast('Enter both Token and Gist ID to pull');
-        return;
+    async function submitCloudLogin(e) {
+      e.preventDefault();
+      const username = (document.getElementById('cloud-username-input')?.value || '').trim().toLowerCase();
+      const password = document.getElementById('cloud-password-input')?.value || '';
+      const btn = document.getElementById('cloud-login-btn');
+      if (!username || !password) return;
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Signing in...';
       }
-      setGistConfig({ ...getGistConfig(), token, gistId, autoSync });
-      const ok = await pullFlightsFromGist(false);
-      if (ok) closeModal();
+      try {
+        const res = await fetch(`${WORKER_BASE_URL}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.token) {
+          throw new Error(data.message || 'Invalid username or password');
+        }
+        setGistConfig({
+          sessionToken: data.token,
+          username: data.user || username,
+          displayName: data.displayName || username,
+          autoSync: true
+        });
+        await pullFlightsFromGist(true);
+        closeModal();
+        showToast(`Signed in as ${data.displayName || username}`);
+      } catch (err) {
+        showToast(err.message || 'Sign-in failed');
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Sign In & Sync';
+        }
+      }
     }
 
     function disconnectGistSync() {
       localStorage.removeItem(GIST_CFG_KEY);
       updateCloudSyncBadge();
       closeModal();
-      showToast('Disconnected GitHub Gist sync');
+      showToast('Signed out of Cloud Sync');
     }
 
     function showToast(msg) {
@@ -3050,8 +3074,7 @@
     }
 
     function confirmClearAllFlights() {
-      const cfg = getGistConfig();
-      const hasCloud = Boolean(cfg.token && cfg.gistId);
+      const hasCloud = isCloudConnected();
       openModal(`
         <div class="space-y-4">
           <h2 class="text-lg font-bold text-white">Clear flight data?</h2>
@@ -3846,7 +3869,7 @@
       renderProfileOverview();
       loadDynamicAirports();
       const cfg = getGistConfig();
-      if (cfg.token && cfg.gistId && cfg.autoSync !== false) {
+      if (cfg.sessionToken && cfg.autoSync !== false) {
         await pullFlightsFromGist(true);
       }
     });
