@@ -4079,6 +4079,22 @@
               }
             } catch (_) {}
           }
+          let seat = bcbp.seat;
+          let seatType = '';
+          if (!seat) {
+            try {
+              if (statusEl) statusEl.textContent = `Barcode decoded (${bcbp.flightNo}) — scanning seat from image...`;
+              const Tess = await ensureTesseractLoaded();
+              const ocrRes = await Tess.recognize(file, 'eng');
+              const ocrTxt = (ocrRes?.data?.text || '').trim();
+              const sm = ocrTxt.match(/\bseat(?:\s*(?:no\.?|number|#))?\b[\s\S]{0,25}?\b0*(\d{1,2})\s*([A-Z])\b/i)
+                || ocrTxt.match(/\b0*(\d{1,2})([A-Z])\s*,?\s*(Aisle|Window|Middle)\b/i);
+              if (sm) {
+                seat = `${sm[1]}${sm[2].toUpperCase()}`;
+                if (sm[3]) seatType = sm[3][0].toUpperCase() + sm[3].slice(1).toLowerCase();
+              }
+            } catch (_) {}
+          }
           const est = estimateRouteTimes(bcbp.orig, bcbp.dest, aircraft);
           flights.unshift({
             id: 'scan-' + Date.now(),
@@ -4097,7 +4113,8 @@
             statusLabel: 'On time',
             cabinClass: bcbp.cabinClass,
             aircraft,
-            seat: bcbp.seat,
+            seat,
+            seatType,
             pnr: bcbp.pnr,
             distanceMi: dist,
             durationMin: est.durationMin
@@ -4416,8 +4433,11 @@
       else if (/\bbusiness\b/i.test(raw)) cabinClass = 'Business';
       else if (/\bpremium(?:\s*economy)?\b/i.test(raw)) cabinClass = 'Premium Economy';
 
-      const seatMatch = raw.match(/\bseat(?:\s*(?:no\.?|number|#))?\b[\s:\-]*0*(\d{1,2})\s*([A-Z])\b/i);
+      const seatMatch = raw.match(/\bseat(?:\s*(?:no\.?|number|#))?\b[\s\S]{0,25}?\b0*(\d{1,2})\s*([A-Z])\b/i)
+        || raw.match(/\b0*(\d{1,2})([A-Z])\s*,?\s*(Aisle|Window|Middle)\b/i);
       const seat = seatMatch ? `${seatMatch[1]}${seatMatch[2].toUpperCase()}` : '';
+      const seatTypeMatch = raw.match(/\b\d{1,2}[A-Z]\s*,?\s*(Aisle|Window|Middle)\b/i);
+      const seatType = seatTypeMatch ? (seatTypeMatch[1][0].toUpperCase() + seatTypeMatch[1].slice(1).toLowerCase()) : '';
 
       flights.unshift({
         id: 'em-' + Date.now(),
@@ -4437,6 +4457,7 @@
         cabinClass,
         aircraft,
         seat,
+        seatType,
         pnr,
         distanceMi: dist,
         durationMin: times.durationMin || (Math.round((dist / 490) * 60) + 30)
