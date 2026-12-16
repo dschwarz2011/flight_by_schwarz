@@ -246,16 +246,24 @@
       </div>
 
       <div id="view-airport" class="hidden flex-1 flex flex-col overflow-hidden px-4">
-        <div class="flex items-center justify-between pt-1 pb-3 shrink-0">
-          <div>
+        <div class="flex items-center justify-between pt-1 pb-3 shrink-0 gap-2">
+          <div class="min-w-0">
             <h1 class="text-[26px] font-bold tracking-tight text-white">Nearby Airport</h1>
-            <p class="text-xs text-white/50 mt-0.5">Home Base · Houston, TX</p>
+            <p id="airport-subtitle" class="text-xs text-white/50 mt-0.5 truncate">Home Base · Houston, TX</p>
           </div>
-          <select id="airport-switcher" onchange="renderAirportTab()"
-            class="bg-[#18181B] text-white text-xs font-semibold px-3 py-2 rounded-full border border-white/10 outline-none">
-            <option value="IAH">IAH · Bush Intercontinental</option>
-            <option value="HOU">HOU · William P. Hobby</option>
-          </select>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="detectNearbyAirports(true)" title="Use current location"
+              class="p-2 rounded-full bg-[#18181B] hover:bg-[#232329] text-periwinkle border border-white/10 transition">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+              </svg>
+            </button>
+            <select id="airport-switcher" onchange="renderAirportTab()"
+              class="bg-[#18181B] text-white text-xs font-semibold px-3 py-2 rounded-full border border-white/10 outline-none max-w-[175px]">
+              <option value="IAH">IAH · Bush Intercontinental</option>
+              <option value="HOU">HOU · William P. Hobby</option>
+            </select>
+          </div>
         </div>
 
         <div id="airport-scroll-body" class="flex-1 overflow-y-auto no-scrollbar pb-28 space-y-3.5"></div>
@@ -1062,6 +1070,7 @@
             country: countryName,
             code: iso2 || 'XX',
             flag: isoCountryToFlag(iso2),
+            type: ftype,
             lat,
             lon
           };
@@ -1658,7 +1667,12 @@
       }
 
       if (tab === 'flights') renderFlightsList();
-      if (tab === 'airport') renderAirportTab();
+      if (tab === 'airport') {
+        renderAirportTab();
+        if (!window._nearbyLocationAttempted) {
+          detectNearbyAirports(false);
+        }
+      }
       if (tab === 'profile') {
         closeFlightStats();
         renderProfileOverview();
@@ -1934,19 +1948,78 @@
       }).join('');
     }
 
+    function detectNearbyAirports(showFeedback = false) {
+      window._nearbyLocationAttempted = true;
+      const subEl = document.getElementById('airport-subtitle');
+      const selectEl = document.getElementById('airport-switcher');
+      if (!navigator.geolocation) {
+        if (showFeedback) showToast('Geolocation not supported by this browser');
+        return;
+      }
+      if (subEl) subEl.textContent = 'Locating nearest airports...';
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude, longitude } = pos.coords;
+          window._userLocation = { lat: latitude, lon: longitude };
+
+          const ranked = Object.entries(AIRPORTS)
+            .filter(([, a]) => a && typeof a.lat === 'number' && typeof a.lon === 'number' && (!a.type || a.type === 'large_airport' || a.type === 'medium_airport'))
+            .map(([iata, a]) => ({
+              iata,
+              ...a,
+              distMi: Math.round(haversineMiles(latitude, longitude, a.lat, a.lon))
+            }))
+            .sort((a, b) => a.distMi - b.distMi)
+            .slice(0, 6);
+
+          window._nearbyAirports = ranked;
+          if (ranked.length && selectEl) {
+            selectEl.innerHTML = ranked.map(a =>
+              `<option value="${a.iata}">${a.iata} · ${escapeHtml(a.city)} (${a.distMi} mi)</option>`
+            ).join('');
+            selectEl.value = ranked[0].iata;
+          }
+          if (subEl && ranked.length) {
+            subEl.textContent = `Near you · ${ranked[0].city} (${ranked[0].distMi} mi)`;
+          }
+          renderAirportTab();
+          if (showFeedback && ranked.length) {
+            showToast(`Nearest airport: ${ranked[0].iata} (${ranked[0].distMi} mi)`);
+          }
+        },
+        err => {
+          console.warn('Geolocation unavailable:', err);
+          if (subEl) subEl.textContent = 'Home Base · Houston, TX (tap arrow for GPS)';
+          if (showFeedback) showToast('Location permission denied — showing Home Base');
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+      );
+    }
+
+    function selectNearbyAirport(code) {
+      const selectEl = document.getElementById('airport-switcher');
+      if (selectEl) selectEl.value = code;
+      renderAirportTab();
+    }
+
     function renderAirportTab() {
       const code = document.getElementById('airport-switcher')?.value || 'IAH';
       const info = AIRPORTS[code] || AIRPORTS.IAH;
       const body = document.getElementById('airport-scroll-body');
 
       const isIAH = code === 'IAH';
+      const isHOU = code === 'HOU';
+      const isHouston = isIAH || isHOU;
       const securityUrl = isIAH
         ? 'https://www.fly2houston.com/iah/security/'
-        : 'https://www.fly2houston.com/hou/security/';
+        : (isHOU ? 'https://www.fly2houston.com/hou/security/' : `https://www.flightaware.com/live/airport/${code}`);
       const airportHubUrl = isIAH
         ? 'https://www.fly2houston.com/iah/'
-        : 'https://www.fly2houston.com/hou/';
-      const faaStatusUrl = 'https://nasstatus.faa.gov/';
+        : (isHOU ? 'https://www.fly2houston.com/hou/' : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info.name || code)}`);
+      const faaStatusUrl = info.code === 'US'
+        ? 'https://nasstatus.faa.gov/'
+        : `https://www.flightradar24.com/airport/${code.toLowerCase()}`;
 
       const terminals = isIAH
         ? [
@@ -1956,33 +2029,37 @@
             { name: 'Terminal D', airlines: 'Air France, British Airways, KLM, Lufthansa, Emirates' },
             { name: 'Terminal E', airlines: 'United International & Polaris Lounge' }
           ]
-        : [
-            { name: 'Main Concourse', airlines: 'Southwest Airlines, Delta, American, Allegiant' }
-          ];
+        : (isHOU
+          ? [{ name: 'Main Concourse', airlines: 'Southwest Airlines, Delta, American, Allegiant' }]
+          : []);
 
+      const distFromUser = window._userLocation
+        ? Math.round(haversineMiles(window._userLocation.lat, window._userLocation.lon, info.lat, info.lon))
+        : null;
       const airportFlights = flights.filter(f => f.orig === code || f.dest === code);
+      const nearbyList = window._nearbyAirports || [];
 
       body.innerHTML = `
         <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="text-xs font-bold text-periwinkle uppercase tracking-wider">${code} · HOUSTON HUB</div>
-              <div class="text-lg font-bold text-white mt-0.5">${info.name}</div>
+              <div class="text-xs font-bold text-periwinkle uppercase tracking-wider">${code} · ${escapeHtml(info.city || '')}${distFromUser !== null ? ` · ${distFromUser} MI` : ''}</div>
+              <div class="text-lg font-bold text-white mt-0.5">${escapeHtml(info.name)}</div>
             </div>
             <a href="${airportHubUrl}" target="_blank" rel="noopener noreferrer"
-              class="px-2.5 py-1 rounded-full bg-periwinkle/20 text-[#9CA3FF] text-xs font-bold shrink-0">Airport Site →</a>
+              class="px-2.5 py-1 rounded-full bg-periwinkle/20 text-[#9CA3FF] text-xs font-bold shrink-0">${isHouston ? 'Airport Site →' : 'Directions →'}</a>
           </div>
 
           <div class="grid grid-cols-2 gap-2 pt-1">
             <a href="${securityUrl}" target="_blank" rel="noopener noreferrer"
               class="rounded-2xl bg-[#1C1C21] hover:bg-[#24242B] p-3 transition block">
-              <div class="text-[11px] text-white/50">TSA Security Wait Times</div>
-              <div class="text-xs font-bold text-emerald-400 mt-1">Open Fly2Houston →</div>
+              <div class="text-[11px] text-white/50">${isHouston ? 'TSA Security Wait Times' : 'Live Airport Activity'}</div>
+              <div class="text-xs font-bold text-emerald-400 mt-1">${isHouston ? 'Open Fly2Houston →' : 'Open FlightAware →'}</div>
             </a>
             <a href="${faaStatusUrl}" target="_blank" rel="noopener noreferrer"
               class="rounded-2xl bg-[#1C1C21] hover:bg-[#24242B] p-3 transition block">
               <div class="text-[11px] text-white/50">Airspace & Delays</div>
-              <div class="text-xs font-bold text-periwinkle mt-1">Open FAA NAS →</div>
+              <div class="text-xs font-bold text-periwinkle mt-1">${info.code === 'US' ? 'Open FAA NAS →' : 'Open FR24 →'}</div>
             </a>
           </div>
 
@@ -1992,17 +2069,39 @@
           </div>
         </div>
 
-        <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-2.5">
-          <div class="text-sm font-bold text-white">Terminals & Airlines</div>
-          <div class="divide-y divide-white/[0.06]">
-            ${terminals.map(t => `
-              <div class="py-2.5">
-                <div class="text-sm font-semibold text-white">${t.name}</div>
-                <div class="text-xs text-white/50 mt-0.5">${t.airlines}</div>
-              </div>
-            `).join('')}
+        ${terminals.length ? `
+          <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-2.5">
+            <div class="text-sm font-bold text-white">Terminals & Airlines</div>
+            <div class="divide-y divide-white/[0.06]">
+              ${terminals.map(t => `
+                <div class="py-2.5">
+                  <div class="text-sm font-semibold text-white">${t.name}</div>
+                  <div class="text-xs text-white/50 mt-0.5">${t.airlines}</div>
+                </div>
+              `).join('')}
+            </div>
           </div>
-        </div>
+        ` : ''}
+
+        ${nearbyList.length ? `
+          <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-2.5">
+            <div class="text-sm font-bold text-white">Nearest Commercial Airports</div>
+            <div class="divide-y divide-white/[0.06]">
+              ${nearbyList.map(a => `
+                <button type="button" onclick="selectNearbyAirport('${a.iata}')"
+                  class="w-full py-2.5 flex items-center justify-between text-left hover:bg-white/[0.02] transition">
+                  <div>
+                    <div class="text-sm font-semibold text-white">${a.iata} · ${escapeHtml(a.city)}</div>
+                    <div class="text-xs text-white/50 mt-0.5">${escapeHtml(a.name)}</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${a.iata === code ? 'bg-periwinkle/25 text-[#9CA3FF]' : 'bg-white/[0.06] text-white/70'} shrink-0">${a.distMi} mi</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
       `;
     }
 
