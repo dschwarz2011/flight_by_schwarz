@@ -2,6 +2,12 @@ name: Gmail Flight Sync to Gist
 
 on:
   workflow_dispatch:
+    inputs:
+      lookback_days:
+        description: "Optional: re-scan emails from the last N days (0 = normal incremental sync)"
+        required: false
+        default: "0"
+        type: string
 
 permissions:
   contents: read
@@ -35,6 +41,7 @@ jobs:
           GMAIL_REFRESH_TOKEN_BRITTANY: ${{ secrets.GMAIL_REFRESH_TOKEN_BRITTANY }}
           GIST_ID_BRITTANY: ${{ secrets.GIST_ID_BRITTANY }}
           INITIAL_CUTOFF_EPOCH: ${{ vars.GMAIL_SYNC_CUTOFF_EPOCH }}
+          LOOKBACK_DAYS: ${{ inputs.lookback_days }}
           GMAIL_SYNC_LABEL: FlightSync
         run: |
           python - <<'EOF'
@@ -644,7 +651,12 @@ jobs:
               original_count = len(existing_flights)
               run_start_epoch = int(dt.datetime.now(dt.timezone.utc).timestamp())
 
-              if last_synced_epoch is not None:
+              lookback_raw = (os.environ.get("LOOKBACK_DAYS") or "").strip()
+              lookback_days = int(lookback_raw) if lookback_raw.isdigit() else 0
+
+              if lookback_days > 0:
+                  cutoff_epoch = run_start_epoch - (lookback_days * 86400)
+              elif last_synced_epoch is not None:
                   cutoff_epoch = int(last_synced_epoch)
               elif os.environ.get("INITIAL_CUTOFF_EPOCH", "").strip().isdigit():
                   cutoff_epoch = int(os.environ["INITIAL_CUTOFF_EPOCH"].strip())
