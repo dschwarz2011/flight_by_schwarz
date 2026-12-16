@@ -313,8 +313,9 @@ jobs:
 
           def extract_confirmation_code(text):
               patterns = (
-                  r"(?i:\b(?:confirmation\s*(?:code|number|no\.?|#)?|record\s*locator|pnr|booking\s*(?:ref(?:erence)?|code)|reservation\s*(?:code|number|#)|itinerary\s*#?)\b)\s*(?:is\s+)?[:#\-]?\s*([A-Z0-9]{5,8})\b",
+                  r"(?i:\b(?:confirmation\s*(?:code|number|no\.?|#)?|record\s*locator|pnr|booking\s*(?:ref(?:erence)?|code)|reservation\s*(?:code|number|#)|itinerary\s*#?))(?:\s*(?:is|:|#|-|\.))*\s*([A-Z0-9]{5,8})\b",
                   r"\b([A-Z0-9]{6})\b(?=\s*[-–|·]?\s*(?i:confirmation|record\s*locator|pnr|booking\s*(?:ref|code)))",
+                  r"(?i:\b(?:confirmation|record\s*locator|pnr|booking\s*(?:ref|code))\b).{0,30}?\b([A-Z0-9]{6})\b",
               )
               for pat in patterns:
                   for m in re.finditer(pat, text):
@@ -803,6 +804,7 @@ jobs:
                   conf_code = extract_confirmation_code(text)
                   if not conf_code:
                       skipped_no_conf += 1
+                      print(f"[{label_name}] Skipped no-conf msg={m['id']}: subj={subject[:60]!r}")
                       continue
 
                   detected_airline = detect_airline_code(text, airline_codes, sender)
