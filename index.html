@@ -1740,8 +1740,11 @@
 
     function selectGlobeYear(y) {
       selectedGlobeYear = y;
+      selectedFlightsYear = y;
       renderGlobeYearBar();
       updateGlobeRoutes();
+      renderFlightYearPills();
+      renderFlightsList();
     }
 
     function updateGlobeRoutes() {
@@ -1999,6 +2002,7 @@
 
     function resetAllLogFilters() {
       selectedFlightsYear = 'ALL';
+      selectedGlobeYear = 'ALL';
       const searchEl = document.getElementById('flights-log-search');
       const classSel = document.getElementById('flights-class-select');
       const airlineSel = document.getElementById('flights-airline-select');
@@ -2009,6 +2013,8 @@
       if (airlineSel) airlineSel.value = 'ALL';
       if (aircraftSel) aircraftSel.value = 'ALL';
       if (airportSel) airportSel.value = 'ALL';
+      renderGlobeYearBar();
+      updateGlobeRoutes();
       renderFlightYearPills();
       renderFlightsList();
     }
@@ -2038,17 +2044,25 @@
 
     function selectFlightsYear(y) {
       selectedFlightsYear = y;
+      selectedGlobeYear = y;
+      renderGlobeYearBar();
+      updateGlobeRoutes();
       renderFlightYearPills();
       renderFlightsList();
     }
 
     function renderFlightsList() {
-      const activeFlights = flights.filter(f => f.status === 'Active');
-      const finishedFlights = flights.filter(f => f.status !== 'Active');
+      const yearScopedFlights = selectedFlightsYear === 'ALL'
+        ? flights
+        : flights.filter(f => getFlightYear(f) === selectedFlightsYear);
+      const activeFlights = yearScopedFlights.filter(f => f.status === 'Active');
+      const finishedFlights = yearScopedFlights.filter(f => f.status !== 'Active');
 
       document.getElementById('count-active').textContent = activeFlights.length || '';
       document.getElementById('count-finished').textContent = finishedFlights.length;
-      document.getElementById('globe-summary-text').textContent = `${flights.length} flights logged · Tap to open`;
+      document.getElementById('globe-summary-text').textContent = selectedFlightsYear === 'ALL'
+        ? `${flights.length} flights logged · Tap to open`
+        : `${yearScopedFlights.length} flights in ${selectedFlightsYear} · Tap to open`;
 
       const basePool = flightSegment === 'active' ? [...activeFlights] : [...finishedFlights];
       populateFilterOptions(basePool);
