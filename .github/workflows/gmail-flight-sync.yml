@@ -111,6 +111,7 @@ jobs:
               "britishairways.com": "BA",
               "lufthansa.com": "LH",
               "airfrance.com": "AF",
+              "infos-airfrance.com": "AF",
               "klm.com": "KL",
           }
 
