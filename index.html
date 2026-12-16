@@ -1907,6 +1907,38 @@
       renderFlightsList();
     }
 
+    function getCabinClassBadgeStyle(raw) {
+      const c = normalizeCabinClass(raw);
+      if (c === 'Private') {
+        return {
+          label: `✦ ${c}`,
+          cls: 'bg-gradient-to-r from-slate-200/25 via-white/20 to-cyan-200/25 text-white border border-white/50 shadow-[0_0_12px_rgba(255,255,255,0.25)]'
+        };
+      }
+      if (c === 'First Class') {
+        return {
+          label: `✦ ${c}`,
+          cls: 'bg-gradient-to-r from-amber-400/30 via-yellow-300/25 to-amber-500/30 text-amber-200 border border-amber-300/50 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+        };
+      }
+      if (c === 'Business') {
+        return {
+          label: c,
+          cls: 'bg-gradient-to-r from-indigo-500/30 via-purple-500/25 to-fuchsia-500/25 text-purple-200 border border-purple-400/40 shadow-[0_0_10px_rgba(168,85,247,0.22)]'
+        };
+      }
+      if (c === 'Premium Economy') {
+        return {
+          label: c,
+          cls: 'bg-sky-500/15 text-sky-300 border border-sky-400/30'
+        };
+      }
+      return {
+        label: c,
+        cls: 'bg-white/[0.06] text-white/65 border border-white/10'
+      };
+    }
+
     function normalizeCabinClass(raw) {
       if (!raw) return 'Economy';
       const v = raw.toString().trim().toLowerCase();
@@ -2105,7 +2137,7 @@
                 <div class="flex items-center gap-2">
                   ${getAirlineBadge(leg.airline)}
                   <span class="text-[13px] font-bold text-white tracking-wide">${leg.flightNo}</span>
-                  ${leg.cabinClass ? `<span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-semibold text-white/65">${escapeHtml(normalizeCabinClass(leg.cabinClass))}</span>` : ''}
+                  ${leg.cabinClass ? (() => { const cb = getCabinClassBadgeStyle(leg.cabinClass); return `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${cb.cls}">${escapeHtml(cb.label)}</span>`; })() : ''}
                 </div>
                 <div class="flex items-center gap-1.5">
                   <button type="button" onclick="event.stopPropagation(); openEditFlightForm('${leg.id}')" title="Edit Flight"
@@ -3226,7 +3258,7 @@
             </div>
             <div class="rounded-xl bg-[#1A1A1F] p-3">
               <div class="text-white/45">Cabin Class</div>
-              <div class="font-bold text-periwinkle mt-0.5">${normalizeCabinClass(f.cabinClass)}</div>
+              <div class="mt-1">${(() => { const cb = getCabinClassBadgeStyle(f.cabinClass); return `<span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${cb.cls}">${escapeHtml(cb.label)}</span>`; })()}</div>
             </div>
             <div class="rounded-xl bg-[#1A1A1F] p-3">
               <div class="text-white/45">Aircraft / Tail</div>
