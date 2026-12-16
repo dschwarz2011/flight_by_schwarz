@@ -346,8 +346,9 @@ jobs:
               return None
 
           def extract_flight_number(text, airline_codes, iata_to_names, detected_airline=None):
+              non_carrier_2letter = {"AT", "IN", "ON", "TO", "BY", "OF", "OR", "AS", "IS", "IT", "NO", "AM", "PM", "US", "AN", "BE", "IF", "WE", "HE", "ME", "MY", "SO", "UP", "GO", "DO"}
               labeled_carrier = re.search(
-                  r"(?i:\b(?:flight|flt)\s*(?:no\.?|number|#)?\s*[:#\-]?\s*)([A-Z]{2})\s?(\d{1,4})\b(?!\s*:)",
+                  r"(?i:\b(?:flight|flt|vol)\s*(?:no\.?|number|numéro|#)?\s*[:#\-]?\s*)([A-Z]{2})\s?(\d{1,4})\b(?!\s*:)",
                   text,
               )
               if labeled_carrier:
@@ -364,7 +365,7 @@ jobs:
                       return f"{carrier_match.group(1).upper()}{carrier_match.group(2)}"
 
                   bare_num = re.search(
-                      r"(?i:\b(?:flight|flt)\s*(?:no\.?|number|#)?\s*[:#\-]?\s*)(\d{1,4})\b(?!\s*[:.%])",
+                      r"(?i:\b(?:flight|flt|vol)\s*(?:no\.?|number|numéro|#)?\s*[:#\-]?\s*)(\d{1,4})\b(?!\s*[:.%])",
                       text,
                   )
                   if bare_num:
@@ -372,15 +373,17 @@ jobs:
 
               for match in re.finditer(r"\b([A-Z]{2})\s?(\d{1,4})\b(?!\s*[:.%])", text):
                   carrier, num = match.group(1).upper(), match.group(2)
-                  start_ctx = text[max(0, match.start() - 20):match.start()].upper()
-                  end_ctx = text[match.end():min(len(text), match.end() + 24)].upper()
+                  start_ctx = text[max(0, match.start() - 25):match.start()].upper()
+                  end_ctx = text[match.end():min(len(text), match.end() + 28)].upper()
                   ctx = f"{start_ctx} {end_ctx}"
                   if any(tok in ctx for tok in ("USD", "EUR", "GBP", "CAD", "AUD", "TAX", "GST", "HST", "FEE", "TOTAL", "PTS", "POINTS", "MILES")):
                       continue
                   if f"{carrier}{num}" in NON_FLIGHT_PREFIXES:
                       continue
-                  has_flight_ctx = bool(re.search(r"\b(?:FLIGHT|FLT)\b", ctx))
-                  if carrier in iata_to_names and (has_flight_ctx or detected_airline == carrier):
+                  has_flight_ctx = bool(re.search(r"\b(?:FLIGHT|FLT|VOL|DEPART|ARRIV|GATE|TERMINAL|BOARDING|OPERATED|TICKET)\b", ctx))
+                  if carrier in non_carrier_2letter and not (has_flight_ctx and detected_airline == carrier):
+                      continue
+                  if carrier in iata_to_names and (has_flight_ctx or detected_airline):
                       return f"{carrier}{num}"
 
               return None
