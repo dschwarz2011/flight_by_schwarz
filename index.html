@@ -4299,12 +4299,24 @@
       let m;
       const parenRe = /\(([A-Z]{3})\)/g;
       while ((m = parenRe.exec(raw)) !== null) pushCode(m[1]);
-      if (codes.length < 2) {
-        const routeRe = /\b([A-Z]{3})\s*(?:->|→|–|—|-|to)\s*([A-Z]{3})\b/g;
-        while ((m = routeRe.exec(raw)) !== null) {
-          pushCode(m[1]);
-          pushCode(m[2]);
+
+      const routePairs = [];
+      const routeRe = /\b([A-Z]{3})\s*(?:->|→|–|—|-|to)\s*([A-Z]{3})\b/g;
+      while ((m = routeRe.exec(raw)) !== null) {
+        const oC = m[1], dC = m[2];
+        if (AIRPORTS[oC] && AIRPORTS[dC] && !stop3.has(oC) && !stop3.has(dC) && oC !== dC) {
+          routePairs.push({ o: oC, d: dC, idx: m.index });
         }
+      }
+
+      const fnIdx = fn !== 'FL000' ? raw.toUpperCase().indexOf(fn) : -1;
+      if (routePairs.length > 1 && fnIdx >= 0) {
+        // When multiple leg tabs appear (e.g. IAH-CDG and CDG-LHR), prefer the pair closest to the flight number
+        routePairs.sort((a, b) => Math.abs(a.idx - fnIdx) - Math.abs(b.idx - fnIdx));
+      }
+      if (codes.length < 2 && routePairs.length >= 1) {
+        codes.length = 0;
+        codes.push(routePairs[0].o, routePairs[0].d);
       }
 
       // City-name route fallback (e.g. "Denver to Houston (Hobby)" or "Copenhagen -> Houston")
@@ -4404,8 +4416,8 @@
       else if (/\bbusiness\b/i.test(raw)) cabinClass = 'Business';
       else if (/\bpremium(?:\s*economy)?\b/i.test(raw)) cabinClass = 'Premium Economy';
 
-      const seatMatch = raw.match(/\bseat\b[^A-Z0-9]{0,12}(\d{1,2}[A-Z])\b/i);
-      const seat = seatMatch ? seatMatch[1].toUpperCase() : '';
+      const seatMatch = raw.match(/\bseat(?:\s*(?:no\.?|number|#))?\b[\s:\-]*0*(\d{1,2})\s*([A-Z])\b/i);
+      const seat = seatMatch ? `${seatMatch[1]}${seatMatch[2].toUpperCase()}` : '';
 
       flights.unshift({
         id: 'em-' + Date.now(),
