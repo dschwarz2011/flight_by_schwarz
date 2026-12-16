@@ -639,7 +639,7 @@
                     <rect x="7" y="7" width="10" height="10" rx="1" />
                   </svg>
                 </div>
-                <div class="text-[15px] font-semibold text-white">Import Screenshot</div>
+                <div class="text-[15px] font-semibold text-white">Quick Scan (Boarding Pass / Screenshot)</div>
               </button>
 
               <button onclick="openManualFlightForm()"
@@ -3498,14 +3498,14 @@
         openModal(`
           <div class="space-y-4">
             <div class="flex items-center justify-between">
-              <h2 class="text-lg font-bold text-white">Import Screenshot</h2>
+              <h2 class="text-lg font-bold text-white">Quick Scan</h2>
               <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
             </div>
 
             <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-3">
-              <p class="text-xs text-white/60">Select a boarding pass or confirmation screenshot — it will automatically scan the text, look up the flight, and log it.</p>
+              <p class="text-xs text-white/60">Upload a boarding pass (with Aztec/QR barcode) or flight screenshot — Quick Scan decodes the barcode first, or falls back to OCR + flight lookup.</p>
               <label class="block w-full py-3 rounded-xl bg-periwinkle text-center text-xs font-bold text-white cursor-pointer">
-                Choose Screenshot Image (PNG / JPG / WEBP)
+                Choose Boarding Pass or Screenshot
                 <input type="file" accept="image/*" onchange="handleScreenshotOcrUpload(event)" class="hidden" />
               </label>
               <div id="screenshot-ocr-status" class="text-[11px] text-white/60"></div>
@@ -3804,12 +3804,128 @@
       return window.Tesseract;
     }
 
+    function decodeBcbpBoardingPass(raw) {
+      if (!raw || raw.length < 52 || raw[0] !== 'M' || !/[1-4]/.test(raw[1])) return null;
+      const pnr = raw.slice(23, 30).trim().toUpperCase();
+      const orig = raw.slice(30, 33).trim().toUpperCase();
+      const dest = raw.slice(33, 36).trim().toUpperCase();
+      const carrier = raw.slice(36, 39).trim().toUpperCase().slice(0, 2);
+      const flightDigits = raw.slice(39, 44).trim().replace(/^0+/, '');
+      const julianStr = raw.slice(44, 47).trim();
+      const compCode = (raw[47] || '').toUpperCase();
+      const seatRaw = raw.slice(48, 52).trim().replace(/^0+/, '');
+
+      if (!/^[A-Z]{3}$/.test(orig) || !/^[A-Z]{3}$/.test(dest) || !carrier || !flightDigits) return null;
+
+      let dateStr = new Date().toISOString().slice(0, 10);
+      const julian = parseInt(julianStr, 10);
+      if (!Number.isNaN(julian) && julian >= 1 && julian <= 366) {
+        const now = new Date();
+        let yr = now.getFullYear();
+        const d = new Date(Date.UTC(yr, 0, julian));
+        if ((now - d) / 86400000 > 60) {
+          d.setUTCFullYear(yr + 1);
+        }
+        dateStr = d.toISOString().slice(0, 10);
+      }
+
+      let cabinClass = 'Economy';
+      if (['F', 'A', 'P'].includes(compCode)) cabinClass = 'First Class';
+      else if (['C', 'J', 'D', 'I', 'Z'].includes(compCode)) cabinClass = 'Business';
+      else if (['W', 'R'].includes(compCode)) cabinClass = 'Premium Economy';
+
+      return {
+        pnr,
+        orig,
+        dest,
+        airline: carrier,
+        flightNo: `${carrier}${flightDigits}`,
+        date: dateStr,
+        cabinClass,
+        seat: /^[A-Z0-9]{2,4}$/.test(seatRaw) ? seatRaw : ''
+      };
+    }
+
+    async function scanBarcodeFromFile(file) {
+      if ('BarcodeDetector' in window) {
+        try {
+          const detector = new BarcodeDetector({ formats: ['aztec', 'qr_code', 'pdf417'] });
+          const bmp = await createImageBitmap(file);
+          const codes = await detector.detect(bmp);
+          bmp.close?.();
+          for (const c of codes || []) {
+            if (c?.rawValue) return c.rawValue;
+          }
+        } catch (err) {
+          console.warn('Native BarcodeDetector skipped:', err);
+        }
+      }
+      return null;
+    }
+
     async function handleScreenshotOcrUpload(e) {
       const file = e.target.files?.[0];
       const statusEl = document.getElementById('screenshot-ocr-status');
       if (!file) return;
 
       try {
+        if (statusEl) statusEl.textContent = `Scanning ${file.name} for boarding pass barcode...`;
+        const barcodeRaw = await scanBarcodeFromFile(file);
+        const bcbp = decodeBcbpBoardingPass(barcodeRaw);
+        if (bcbp) {
+          const today = new Date().toISOString().slice(0, 10);
+          const o = AIRPORTS[bcbp.orig], d = AIRPORTS[bcbp.dest];
+          const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 1200;
+          let depTime = '', arrTime = '', aircraft = '', airlineName = bcbp.airline;
+          if (FLIGHT_LOOKUP_PROXY_URL) {
+            try {
+              if (statusEl) statusEl.textContent = `Barcode decoded (${bcbp.flightNo}) — fetching times & aircraft...`;
+              const res = await fetch(`${FLIGHT_LOOKUP_PROXY_URL}?flight=${encodeURIComponent(bcbp.flightNo)}&date=${encodeURIComponent(bcbp.date)}`);
+              if (res.ok && res.status === 200) {
+                const legs = await res.json();
+                const leg = Array.isArray(legs) && legs.length
+                  ? (legs.find(l => l?.departure?.airport?.iata?.toUpperCase() === bcbp.orig && l?.arrival?.airport?.iata?.toUpperCase() === bcbp.dest) || legs[0])
+                  : null;
+                if (leg) {
+                  depTime = formatAeroLocalTime(leg?.departure?.scheduledTime?.local || '');
+                  arrTime = formatAeroLocalTime(leg?.arrival?.scheduledTime?.local || '');
+                  aircraft = leg?.aircraft?.model || '';
+                  airlineName = leg?.airline?.name || airlineName;
+                }
+              }
+            } catch (_) {}
+          }
+          const est = estimateRouteTimes(bcbp.orig, bcbp.dest, aircraft);
+          flights.unshift({
+            id: 'scan-' + Date.now(),
+            tripId: 'trip-scan-' + Date.now(),
+            tripTitle: `${o?.city || bcbp.orig} → ${d?.city || bcbp.dest}`,
+            date: bcbp.date,
+            airline: bcbp.airline,
+            airlineName,
+            flightNo: bcbp.flightNo,
+            orig: bcbp.orig,
+            dest: bcbp.dest,
+            depTime: depTime || est.depTime,
+            arrTime: arrTime || est.arrTime,
+            dayOffset: est.dayOffset || 0,
+            status: bcbp.date > today ? 'Active' : 'Finished',
+            statusLabel: 'On time',
+            cabinClass: bcbp.cabinClass,
+            aircraft,
+            seat: bcbp.seat,
+            pnr: bcbp.pnr,
+            distanceMi: dist,
+            durationMin: est.durationMin
+          });
+          saveFlights();
+          updateGlobeRoutes();
+          closeModal();
+          switchTab('flights');
+          showToast(`Quick Scanned ${bcbp.flightNo} (${bcbp.orig} → ${bcbp.dest})`);
+          return;
+        }
+
         if (statusEl) statusEl.textContent = `Reading ${file.name} via browser OCR...`;
         const Tess = await ensureTesseractLoaded();
         const result = await Tess.recognize(file, 'eng', {
@@ -3828,9 +3944,9 @@
         if (statusEl) statusEl.textContent = 'Extracted text — identifying flight...';
         await parsePastedEmail(extracted, statusEl);
       } catch (err) {
-        console.error('Screenshot OCR error:', err);
-        if (statusEl) statusEl.textContent = `OCR failed: ${err.message}`;
-        showToast('Could not read screenshot image');
+        console.error('Quick Scan error:', err);
+        if (statusEl) statusEl.textContent = `Scan failed: ${err.message}`;
+        showToast('Could not read boarding pass / screenshot');
       }
     }
 
