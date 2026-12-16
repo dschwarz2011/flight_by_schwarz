@@ -394,7 +394,7 @@
 
           <div class="rounded-[24px] bg-[#141417] p-4 border border-white/[0.06] space-y-3.5">
             <div class="flex items-center gap-3.5">
-              <img src="icon-192.png" alt="Flight by Schwarz Captain" onclick="openAvatarZoomModal()" title="Tap to enlarge"
+              <img id="profile-avatar-img" src="icon-192.png" alt="Flight by Schwarz Captain" onclick="openAvatarZoomModal()" title="Tap to enlarge"
                 class="w-14 h-14 rounded-full object-cover border-2 border-periwinkle/60 shadow-lg shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition" />
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2">
@@ -703,7 +703,7 @@
         <button id="dock-profile" onclick="switchTab('profile')" class="dock-item" title="Profile & Flight Stats">
           <div id="dock-profile-badge"
             class="w-8 h-8 rounded-full flex items-center justify-center overflow-hidden transition ring-1 ring-white/20">
-            <img src="icon-192.png" alt="Profile" class="w-full h-full object-cover" />
+            <img id="nav-avatar-img" src="icon-192.png" alt="Profile" class="w-full h-full object-cover" />
           </div>
         </button>
       </div>
@@ -2424,6 +2424,16 @@
       }
     }
 
+    function getAvatarAssets() {
+      const auth = getGistConfig();
+      const user = (auth.user || '').toLowerCase();
+      const name = (getProfileConfig().name || '').toLowerCase();
+      const isBrittany = user === 'bbschwarz17' || user === 'brittany' || name.includes('brittany');
+      return isBrittany
+        ? { small: 'icon-brittany-192.png', large: 'icon-brittany-512.png' }
+        : { small: 'icon-192.png', large: 'icon-512.png' };
+    }
+
     function saveProfileConfig(cfg) {
       localStorage.setItem(PROFILE_CFG_KEY, JSON.stringify({
         name: (cfg.name || 'Traveler').trim() || 'Traveler',
@@ -3324,6 +3334,11 @@
       const cfg = getProfileConfig();
       const nameEl = document.getElementById('profile-display-name');
       if (nameEl) nameEl.textContent = cfg.name;
+      const av = getAvatarAssets();
+      const profileAvEl = document.getElementById('profile-avatar-img');
+      if (profileAvEl) profileAvEl.src = av.small;
+      const navAvEl = document.getElementById('nav-avatar-img');
+      if (navAvEl) navAvEl.src = av.small;
 
       const m = computeTravelMilestones();
       const emojiEl = document.getElementById('profile-rank-emoji');
@@ -3744,6 +3759,7 @@
     function openAvatarZoomModal() {
       const cfg = getProfileConfig();
       const m = computeTravelMilestones();
+      const av = getAvatarAssets();
       openModal(`
         <div class="space-y-4 text-center">
           <div class="flex items-center justify-between">
@@ -3751,7 +3767,7 @@
             <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
           <div class="flex flex-col items-center py-2">
-            <img src="icon-512.png" onerror="this.src='icon-192.png'" alt="Flight by Schwarz Captain"
+            <img src="${av.large}" onerror="this.src='${av.small}'" alt="Flight by Schwarz Captain"
               class="w-60 h-60 rounded-3xl object-cover border-2 border-periwinkle/60 shadow-2xl" />
             <div class="text-xl font-extrabold text-white mt-4">${escapeHtml(cfg.name)}</div>
             <div class="text-xs font-semibold text-periwinkle mt-1">${m.currentRank.emoji} ${escapeHtml(m.currentRank.title)} · ${escapeHtml(cfg.homeBase)}</div>
