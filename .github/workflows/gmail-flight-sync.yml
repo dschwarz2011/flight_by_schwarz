@@ -449,6 +449,47 @@ jobs:
               if dep_codes and arr_codes and dep_codes[0] != arr_codes[0]:
                   return dep_codes[0], arr_codes[0]
 
+              # 4. City-name route pair (e.g. "Denver to Houston (Hobby)" or "Denver, CO to Dallas, TX")
+              city_route = re.search(
+                  r"\b([A-Z][a-zA-Z\.\-']+(?:\s+[A-Z][a-zA-Z\.\-']+){0,2})(?:,\s*[A-Z]{2})?(?:\s*\(([^)]{2,25})\))?\s*(?:->|→|–|—|(?i:\bto\b))\s*([A-Z][a-zA-Z\.\-']+(?:\s+[A-Z][a-zA-Z\.\-']+){0,2})(?:,\s*[A-Z]{2})?(?:\s*\(([^)]{2,25})\))?",
+                  text,
+              )
+              if city_route:
+                  def resolve_city(city_name, hint):
+                      c_low = city_name.strip().lower()
+                      h_low = (hint or "").strip().lower()
+                      if h_low and len(h_low) == 3 and h_low.upper() in airport_coords:
+                          return h_low.upper()
+                      candidates = [
+                          (iata, entry) for iata, entry in airport_coords.items()
+                          if entry[4] in ("large_airport", "medium_airport") and entry[2].lower() == c_low
+                      ]
+                      if not candidates:
+                          return None
+                      if h_low:
+                          for iata, entry in candidates:
+                              if h_low in entry[3].lower():
+                                  return iata
+                      large = [iata for iata, entry in candidates if entry[4] == "large_airport"]
+                      return large[0] if large else candidates[0][0]
+
+                  o_city_code = resolve_city(city_route.group(1), city_route.group(2))
+                  d_city_code = resolve_city(city_route.group(3), city_route.group(4))
+                  if o_city_code and d_city_code and o_city_code != d_city_code:
+                      return o_city_code, d_city_code
+
+              # 5. Fallback: two distinct uppercase large_airport codes in the body
+              large_codes = []
+              for m in re.finditer(r"\b([A-Z]{3})\b", text):
+                  c = m.group(1)
+                  if c in COMMON_3LETTER_WORDS:
+                      continue
+                  entry = airport_coords.get(c)
+                  if entry and entry[4] == "large_airport" and (not large_codes or large_codes[-1] != c):
+                      large_codes.append(c)
+              if len(large_codes) >= 2 and large_codes[0] != large_codes[1]:
+                  return large_codes[0], large_codes[1]
+
               return None, None
 
           def is_likely_flight_email(text, subject, conf_code, flight_no, orig, dest):
