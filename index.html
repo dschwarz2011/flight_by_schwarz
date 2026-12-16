@@ -3917,6 +3917,28 @@
           return `${slash[3]}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
         }
       }
+
+      const inferYear = (mm, dd) => {
+        const now = new Date();
+        let yr = now.getFullYear();
+        const candidate = new Date(yr, mm - 1, dd);
+        if ((now - candidate) / 86400000 > 60) yr += 1;
+        return `${yr}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+      };
+
+      const namedNoYear = text.match(/\b(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})\b/i);
+      if (namedNoYear) {
+        const mm = monthMap[namedNoYear[1].toLowerCase()];
+        const dd = parseInt(namedNoYear[2], 10);
+        if (mm && dd >= 1 && dd <= 31) return inferYear(mm, dd);
+      }
+
+      const dmyNoYear = text.match(/\b(\d{1,2})\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b/i);
+      if (dmyNoYear) {
+        const mm = monthMap[dmyNoYear[2].toLowerCase()];
+        const dd = parseInt(dmyNoYear[1], 10);
+        if (mm && dd >= 1 && dd <= 31) return inferYear(mm, dd);
+      }
       return new Date().toISOString().slice(0, 10);
     }
 
@@ -3965,7 +3987,9 @@
       const stop3 = new Set([
         'THE', 'AND', 'FOR', 'ARE', 'BUT', 'NOT', 'YOU', 'ALL', 'NOW', 'NEW', 'WAY', 'WHO',
         'USE', 'GET', 'HAS', 'HOW', 'OFF', 'PER', 'VIA', 'NON', 'TSA', 'FAA', 'DOT', 'VIP',
-        'USD', 'EUR', 'GBP', 'CAD', 'EST', 'CST', 'MST', 'PST', 'EDT', 'CDT', 'MDT', 'PDT', 'UTC', 'GMT'
+        'USD', 'EUR', 'GBP', 'CAD', 'EST', 'CST', 'MST', 'PST', 'EDT', 'CDT', 'MDT', 'PDT', 'UTC', 'GMT',
+        'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+        'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN', 'MAX', 'JET', 'AIR', 'FLY', 'BAG', 'PNR', 'HRS', 'MIN'
       ]);
       const codes = [];
       const pushCode = (c) => {
@@ -3982,10 +4006,6 @@
           pushCode(m[2]);
         }
       }
-      if (codes.length < 2) {
-        const bareRe = /\b([A-Z]{3})\b/g;
-        while ((m = bareRe.exec(raw)) !== null) pushCode(m[1]);
-      }
 
       // City-name route fallback (e.g. "Denver to Houston (Hobby)" or "Copenhagen -> Houston")
       if (codes.length < 2) {
@@ -4000,20 +4020,6 @@
         }
       }
 
-      // Loose city-name scan fallback across AIRPORTS large airports
-      if (codes.length < 2) {
-        const cityHits = [];
-        const rawLow = raw.toLowerCase();
-        for (const [iata, a] of Object.entries(AIRPORTS)) {
-          if (!a || !a.city || a.city.length < 4) continue;
-          if (a.type && a.type !== 'large_airport') continue;
-          const idx = rawLow.indexOf(a.city.toLowerCase());
-          if (idx >= 0) cityHits.push({ iata, idx });
-        }
-        cityHits.sort((a, b) => a.idx - b.idx);
-        for (const hit of cityHits) pushCode(hit.iata);
-      }
-
       const dateMatch = extractDateFromText(raw);
       const today = new Date().toISOString().slice(0, 10);
 
@@ -4024,7 +4030,7 @@
       let apiAircraft = '';
       let apiAirlineName = '';
 
-      // AeroDataBox fallback when OCR found flight # + date (or to enrich aircraft/times)
+      // AeroDataBox lookup using flight # + date (resolves route if not yet found, plus aircraft/times)
       if (fn !== 'FL000' && FLIGHT_LOOKUP_PROXY_URL) {
         try {
           if (statusEl) statusEl.textContent = `Looking up ${fn} on ${dateMatch}...`;
@@ -4048,6 +4054,28 @@
         }
       }
 
+      // Final fallbacks only if AeroDataBox didn't resolve orig/dest
+      if (!orig || !dest) {
+        const cityHits = [];
+        const rawLow = raw.toLowerCase();
+        for (const [iata, a] of Object.entries(AIRPORTS)) {
+          if (!a || !a.city || a.city.length < 4) continue;
+          if (a.type && a.type !== 'large_airport') continue;
+          const idx = rawLow.indexOf(a.city.toLowerCase());
+          if (idx >= 0) cityHits.push({ iata, idx });
+        }
+        cityHits.sort((a, b) => a.idx - b.idx);
+        for (const hit of cityHits) pushCode(hit.iata);
+        if (codes.length < 2) {
+          const bareRe = /\b([A-Z]{3})\b/g;
+          while ((m = bareRe.exec(raw)) !== null) {
+            if (AIRPORTS[m[1]]?.type === 'large_airport') pushCode(m[1]);
+          }
+        }
+        orig = orig || codes[0] || '';
+        dest = dest || codes[1] || '';
+      }
+
       if (!orig || !dest || orig === dest) {
         const msg = `Could not identify route (${fn !== 'FL000' ? fn : 'no flight #'} on ${dateMatch}). Try a clearer screenshot or Add Flight manually.`;
         if (statusEl) statusEl.textContent = msg;
@@ -4067,6 +4095,14 @@
       const depTime = apiDep || times.depTime;
       const arrTime = apiArr || times.arrTime;
 
+      let cabinClass = 'Economy';
+      if (/\b(?:la\s+premi[eè]re|first\s*class)\b/i.test(raw)) cabinClass = 'First Class';
+      else if (/\bbusiness\b/i.test(raw)) cabinClass = 'Business';
+      else if (/\bpremium\s*economy\b/i.test(raw)) cabinClass = 'Premium Economy';
+
+      const seatMatch = raw.match(/\bseat\b[^A-Z0-9]{0,12}(\d{1,2}[A-Z])\b/i);
+      const seat = seatMatch ? seatMatch[1].toUpperCase() : '';
+
       flights.unshift({
         id: 'em-' + Date.now(),
         tripId: 'trip-em-' + Date.now(),
@@ -4082,8 +4118,9 @@
         dayOffset: times.dayOffset || 0,
         status: dateMatch > today ? 'Active' : 'Finished',
         statusLabel: 'On time',
+        cabinClass,
         aircraft,
-        seat: '',
+        seat,
         pnr,
         distanceMi: dist,
         durationMin: times.durationMin || (Math.round((dist / 490) * 60) + 30)
