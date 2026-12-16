@@ -3474,28 +3474,38 @@
 
     function extractTimesFromText(text, orig, dest, equipStr) {
       const clockMatches = [];
-      const re12 = /(\d{1,2}:\d{2})\s*(AM|PM)/gi;
+      const depLabel = text.match(/\b(?:departs?|departing|dep(?:arture)?)\s*[:\-]?\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?)\b/i);
+      const arrLabel = text.match(/\b(?:arrives?|arriving|arr(?:ival)?)\s*[:\-]?\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?)\b/i);
+      const depNorm = depLabel ? formatClockTime(depLabel[1], '') : '';
+      const arrNorm = arrLabel ? formatClockTime(arrLabel[1], '') : '';
+
+      const re12 = /\b(\d{1,2}:\d{2})\s*(AM|PM)\b/gi;
       let m;
       while ((m = re12.exec(text)) !== null) {
-        clockMatches.push(`${m[1]} ${m[2].toUpperCase()}`);
+        const tok = `${m[1]} ${m[2].toUpperCase()}`;
+        if (!clockMatches.includes(tok)) clockMatches.push(tok);
       }
       if (!clockMatches.length) {
-        const re24 = /([01]?\d|2[0-3]):([0-5]\d)/g;
+        const re24 = /\b([01]?\d|2[0-3]):([0-5]\d)\b/g;
         while ((m = re24.exec(text)) !== null) {
-          clockMatches.push(formatClockTime(`${m[1]}:${m[2]}`, ''));
+          const tok = formatClockTime(`${m[1]}:${m[2]}`, '');
+          if (tok && !clockMatches.includes(tok)) clockMatches.push(tok);
         }
       }
-      const validClocks = clockMatches.filter(Boolean);
+
       const estimated = estimateRouteTimes(orig, dest, equipStr);
-      if (validClocks.length >= 2) {
-        return { depTime: validClocks[0], arrTime: validClocks[1], dayOffset: estimated.dayOffset, durationMin: estimated.durationMin };
+      const finalDep = depNorm || clockMatches[0] || '';
+      const finalArr = arrNorm || (depNorm ? (clockMatches.find(t => t !== depNorm) || '') : clockMatches[1]) || '';
+
+      if (finalDep && finalArr) {
+        return { depTime: finalDep, arrTime: finalArr, dayOffset: estimated.dayOffset, durationMin: estimated.durationMin };
       }
-      if (validClocks.length === 1) {
-        const depParsed = validClocks[0].match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+      if (finalDep) {
+        const depParsed = finalDep.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
         let arrTime = estimated.arrTime;
         if (depParsed) {
           let hh = parseInt(depParsed[1], 10) % 12;
-          if (depParsed[2] && depParsed[3].toUpperCase() === 'PM') hh += 12;
+          if (depParsed[3].toUpperCase() === 'PM') hh += 12;
           const mm = parseInt(depParsed[2], 10);
           const arrTotal = hh * 60 + mm + estimated.durationMin;
           const wrapped = ((arrTotal % 1440) + 1440) % 1440;
@@ -3505,24 +3515,96 @@
           aHh = aHh % 12 || 12;
           arrTime = `${aHh}:${aMm} ${period}`;
         }
-        return { depTime: validClocks[0], arrTime, dayOffset: estimated.dayOffset, durationMin: estimated.durationMin };
+        return { depTime: finalDep, arrTime, dayOffset: estimated.dayOffset, durationMin: estimated.durationMin };
       }
       return estimated;
     }
 
+    function extractDateFromText(text) {
+      const iso = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+      if (iso) return iso[1];
+
+      const monthMap = {
+        jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+        may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+        sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+      };
+      const named = text.match(/\b(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(20\d{2})\b/i);
+      if (named) {
+        const mm = monthMap[named[1].toLowerCase()];
+        const dd = parseInt(named[2], 10);
+        if (mm && dd >= 1 && dd <= 31) {
+          return `${named[3]}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+      }
+
+      const slash = text.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+      if (slash) {
+        const mm = parseInt(slash[1], 10);
+        const dd = parseInt(slash[2], 10);
+        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+          return `${slash[3]}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+      }
+      return new Date().toISOString().slice(0, 10);
+    }
+
     function parsePastedEmail() {
       const raw = document.getElementById('email-raw-input')?.value || '';
-      const fn = (raw.match(/([A-Z]{2})\s?(\d{1,4})/) || [])[0]?.replace(/\s+/, '') || 'UA901';
-      const codes = (raw.match(/[A-Z]{3}/g) || []).filter(c => AIRPORTS[c]);
-      const orig = codes[0] || 'IAH';
-      const dest = codes[1] || 'LHR';
-      const dateMatch = (raw.match(/20\d{2}-\d{2}-\d{2}/) || [])[0] || new Date().toISOString().slice(0, 10);
+      if (!raw.trim()) {
+        showToast('Paste confirmation text or upload a screenshot first');
+        return;
+      }
+
+      const labeledFn = raw.match(/\b(?:flight|flt)\s*(?:no\.?|number|#)?\s*[:#\-]?\s*([A-Z]{2})\s?(\d{1,4})\b/i);
+      const anyFn = raw.match(/\b([A-Z]{2})\s?(\d{1,4})\b(?!\s*[:.%])/);
+      const fn = labeledFn
+        ? `${labeledFn[1].toUpperCase()}${labeledFn[2]}`
+        : (anyFn ? `${anyFn[1].toUpperCase()}${anyFn[2]}` : 'FL000');
+
+      const stop3 = new Set([
+        'THE', 'AND', 'FOR', 'ARE', 'BUT', 'NOT', 'YOU', 'ALL', 'NOW', 'NEW', 'WAY', 'WHO',
+        'USE', 'GET', 'HAS', 'HOW', 'OFF', 'PER', 'VIA', 'NON', 'TSA', 'FAA', 'DOT', 'VIP',
+        'USD', 'EUR', 'GBP', 'CAD', 'EST', 'CST', 'MST', 'PST', 'EDT', 'CDT', 'MDT', 'PDT', 'UTC', 'GMT'
+      ]);
+      const codes = [];
+      const pushCode = (c) => {
+        if (c && AIRPORTS[c] && !stop3.has(c) && codes[codes.length - 1] !== c) codes.push(c);
+      };
+
+      let m;
+      const parenRe = /\(([A-Z]{3})\)/g;
+      while ((m = parenRe.exec(raw)) !== null) pushCode(m[1]);
+      if (codes.length < 2) {
+        const routeRe = /\b([A-Z]{3})\s*(?:->|→|–|—|to)\s*([A-Z]{3})\b/g;
+        while ((m = routeRe.exec(raw)) !== null) {
+          pushCode(m[1]);
+          pushCode(m[2]);
+        }
+      }
+      if (codes.length < 2) {
+        const bareRe = /\b([A-Z]{3})\b/g;
+        while ((m = bareRe.exec(raw)) !== null) pushCode(m[1]);
+      }
+
+      if (codes.length < 2 || codes[0] === codes[1]) {
+        showToast('Could not detect 2 airport codes (e.g. HOU → DAL) — check the text above');
+        return;
+      }
+      const orig = codes[0];
+      const dest = codes[1];
+
+      const dateMatch = extractDateFromText(raw);
       const today = new Date().toISOString().slice(0, 10);
+
+      const pnrStop = new Set(['NUMBER', 'EMAIL', 'FLIGHT', 'TRAVEL', 'WINDOW', 'PLEASE', 'UPDATE', 'STATUS', 'DETAIL', 'DETAILS']);
+      const pnrMatch = raw.match(/\b(?:confirmation\s*(?:code|number|no\.?|#)?|record\s*locator|pnr|booking\s*(?:ref(?:erence)?|code)|itinerary\s*#?)\s*(?:is\s+)?[:#\-]?\s*([A-Z0-9]{5,8})\b/i);
+      const pnr = (pnrMatch && /^[A-Z0-9]{5,8}$/.test(pnrMatch[1]) && !pnrStop.has(pnrMatch[1])) ? pnrMatch[1] : '';
 
       const o = AIRPORTS[orig], d = AIRPORTS[dest];
       const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 1400;
-      const acMatch = raw.match(/(?:Boeing\s+7\d7(?:\s+MAX\s+\d+)?(?:\s+Dreamliner)?|Airbus\s+A3\d\d(?:neo)?|Embraer\s+E\d+)/i);
-      const aircraft = acMatch ? acMatch[0] : 'Boeing 787-9';
+      const acMatch = raw.match(/\b(?:Boeing\s+7\d7(?:-\d+)?(?:\s+MAX\s+\d+)?(?:\s+Dreamliner)?|Airbus\s+A3\d\d(?:-\d+)?(?:neo)?|Embraer\s+E\d+)\b/i);
+      const aircraft = acMatch ? acMatch[0] : '';
       const times = extractTimesFromText(raw, orig, dest, aircraft);
 
       flights.unshift({
@@ -3542,7 +3624,7 @@
         statusLabel: 'On time',
         aircraft,
         seat: '',
-        pnr: '',
+        pnr,
         distanceMi: dist,
         durationMin: times.durationMin || (Math.round((dist / 490) * 60) + 30)
       });
