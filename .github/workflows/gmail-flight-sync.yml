@@ -168,7 +168,7 @@ jobs:
               name_to_iata = {}
               iata_to_names = {}
               iata_display_name = {}
-              generic_short_names = {"united", "american", "delta", "spirit", "frontier", "allegiant", "hawaiian", "southwest", "alaska", "british", "virgin", "national", "pacific", "atlantic", "express", "regional"}
+              generic_short_names = {"united", "american", "delta", "spirit", "frontier", "british", "virgin", "national", "pacific", "atlantic", "express", "regional"}
               reader = csv.reader(io.StringIO(raw))
               for row in reader:
                   if len(row) < 4:
@@ -419,7 +419,7 @@ jobs:
 
               # 2. Explicit uppercase route pairs (codes MUST be uppercase; connectors can be lowercase)
               route_patterns = (
-                  r"\b([A-Z]{3})\s*(?:->|→|–|—|(?i:to))\s*([A-Z]{3})\b",
+                  r"\b([A-Z]{3})\s*(?:->|→|–|—|-|(?i:to))\s*([A-Z]{3})\b",
                   r"(?i:\bfrom\s+)([A-Z]{3})(?i:\s+to\s+)([A-Z]{3})\b",
               )
               for pat in route_patterns:
@@ -547,7 +547,7 @@ jobs:
                       walk(child)
 
               walk(payload or {})
-              body_parts = plain_parts if any(len(p) > 40 for p in plain_parts) else (plain_parts + html_parts)
+              body_parts = plain_parts if any(len(p) > 250 for p in plain_parts) else (plain_parts + html_parts)
               parts_text = ([subject.strip()] if subject and subject.strip() else []) + [p for p in body_parts if p]
               return "\n".join(parts_text)
 
@@ -703,6 +703,10 @@ jobs:
                   orig, dest = extract_route_pair(text, airport_coords)
                   if not is_likely_flight_email(text, subject, conf_code, flight_no, orig, dest):
                       skipped_non_flight += 1
+                      print(
+                          f"[{label_name}] Skipped non-flight msg={m['id']}: "
+                          f"conf={conf_code} airline={detected_airline} fn={flight_no} route={orig}->{dest} subj={subject[:50]!r}"
+                      )
                       continue
 
                   flight_date = extract_flight_date(text, today_str)
