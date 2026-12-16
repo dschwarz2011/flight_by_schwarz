@@ -1220,15 +1220,16 @@
               countryName = regionNames.of(iso2) || countryName;
             } catch (_) { }
           }
+          const normCountry = normalizeCountryInfo(iso2, countryName);
           const city = (idxMuni >= 0 ? cols[idxMuni] : '') || (idxName >= 0 ? cols[idxName] : '') || iata;
           const name = (idxName >= 0 ? cols[idxName] : '') || `${city} Airport`;
 
           AIRPORTS[iata] = {
             name: name.trim(),
             city: city.trim(),
-            country: countryName,
-            code: iso2 || 'XX',
-            flag: isoCountryToFlag(iso2),
+            country: normCountry.country,
+            code: normCountry.code,
+            flag: normCountry.flag,
             type: ftype,
             lat,
             lon
@@ -2490,6 +2491,18 @@
 
     const DESERT_CANYON_AIRPORTS = new Set(['PHX', 'LAS', 'ABQ', 'MAF']);
 
+    function normalizeCountryInfo(iso2, countryName) {
+      const code = (iso2 || 'XX').toUpperCase();
+      if (['PR', 'VI', 'GU', 'AS', 'MP'].includes(code)) {
+        return { code: 'US', country: 'United States', flag: '🇺🇸' };
+      }
+      return { code, country: countryName || code || 'International', flag: isoCountryToFlag(code) };
+    }
+
+    function getCompletedFlights() {
+      return flights.filter(f => f.status !== 'Active');
+    }
+
     function computeTravelMilestones() {
       const uniqueAirports = new Set();
       const uniqueCountries = new Set();
@@ -2514,7 +2527,7 @@
       let totalMiles = 0;
       let longHaulCount = 0;
 
-      flights.forEach(f => {
+      getCompletedFlights().forEach(f => {
         const dist = f.distanceMi || 0;
         totalMiles += dist;
         if (dist >= 3000) longHaulCount++;
@@ -2877,11 +2890,14 @@
 
     function getVisitedCountries() {
       const countryMap = new Map();
-      flights.forEach(f => {
+      getCompletedFlights().forEach(f => {
         [f.orig, f.dest].forEach(code => {
           const ap = AIRPORTS[code];
-          if (ap && !countryMap.has(ap.country)) {
-            countryMap.set(ap.country, { country: ap.country, flag: ap.flag, code: ap.code });
+          if (ap) {
+            const norm = normalizeCountryInfo(ap.code, ap.country);
+            if (!countryMap.has(norm.country)) {
+              countryMap.set(norm.country, { country: norm.country, flag: norm.flag, code: norm.code });
+            }
           }
         });
       });
@@ -2947,7 +2963,8 @@
     }
 
     function renderStatsYearPills() {
-      const years = Array.from(new Set(flights.map(getFlightYear))).sort((a, b) => b.localeCompare(a));
+      const completed = getCompletedFlights();
+      const years = Array.from(new Set(completed.map(getFlightYear))).sort((a, b) => b.localeCompare(a));
       const allTabs = ['ALL', ...years];
       const container = document.getElementById('stats-year-pills');
 
@@ -2971,10 +2988,97 @@
       renderFlightStatsBody();
     }
 
+    function openStatsDrilldown(mode, value = '') {
+      const completed = getCompletedFlights();
+      const base = selectedStatsYear === 'ALL'
+        ? completed
+        : completed.filter(f => getFlightYear(f) === selectedStatsYear);
+
+      let title = 'Flights';
+      let items = base;
+
+      if (mode === 'distance') {
+        title = 'Longest Completed Flights';
+        items = [...base].sort((a, b) => (b.distanceMi || 0) - (a.distanceMi || 0)).slice(0, 15);
+      } else if (mode === 'intl') {
+        title = 'International Flights';
+        items = base.filter(f => {
+          const oC = normalizeCountryInfo(AIRPORTS[f.orig]?.code, AIRPORTS[f.orig]?.country).country;
+          const dC = normalizeCountryInfo(AIRPORTS[f.dest]?.code, AIRPORTS[f.dest]?.country).country;
+          return oC && dC && oC !== dC;
+        });
+      } else if (mode === 'dom') {
+        title = 'Domestic Flights';
+        items = base.filter(f => {
+          const oC = normalizeCountryInfo(AIRPORTS[f.orig]?.code, AIRPORTS[f.orig]?.country).country;
+          const dC = normalizeCountryInfo(AIRPORTS[f.dest]?.code, AIRPORTS[f.dest]?.country).country;
+          return !oC || !dC || oC === dC;
+        });
+      } else if (mode === 'airline') {
+        title = value || 'Airline';
+        items = base.filter(f => (f.airlineName || f.airline || 'Unknown') === value);
+      } else if (mode === 'aircraft') {
+        title = value || 'Aircraft';
+        items = base.filter(f => (f.aircraft || 'Unknown') === value);
+      } else if (mode === 'all-airlines' || mode === 'all-aircraft') {
+        const isAl = mode === 'all-airlines';
+        title = isAl ? 'All Airlines' : 'All Aircraft';
+        const counts = {};
+        base.forEach(f => {
+          const key = isAl ? (f.airlineName || f.airline || 'Unknown') : (f.aircraft || 'Unknown');
+          counts[key] = (counts[key] || 0) + 1;
+        });
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        openModal(`
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-white">${escapeHtml(title)} (${sorted.length})</h2>
+              <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+            </div>
+            <div class="max-h-80 overflow-y-auto no-scrollbar divide-y divide-white/[0.06]">
+              ${sorted.map(([name, cnt]) => `
+                <button type="button" onclick="openStatsDrilldown('${isAl ? 'airline' : 'aircraft'}', '${escapeHtml(name).replace(/'/g, "\\'")}')"
+                  class="w-full py-2.5 flex items-center justify-between text-left hover:bg-white/[0.03] px-1 transition">
+                  <span class="text-sm text-white/90 truncate pr-3">${escapeHtml(name)}</span>
+                  <span class="text-xs font-bold text-periwinkle shrink-0">${cnt} flight${cnt === 1 ? '' : 's'} →</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `);
+        return;
+      }
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-white">${escapeHtml(title)}</h2>
+              <p class="text-xs text-white/50">${items.length} completed flight${items.length === 1 ? '' : 's'}${selectedStatsYear !== 'ALL' ? ` in ${selectedStatsYear}` : ''}</p>
+            </div>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+          <div class="max-h-80 overflow-y-auto no-scrollbar space-y-2">
+            ${items.slice(0, 40).map(f => `
+              <button type="button" onclick="openFlightDetail('${f.id}')"
+                class="w-full p-3 rounded-xl bg-[#1A1A20] hover:bg-[#22222A] border border-white/[0.06] flex items-center justify-between text-left transition">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</div>
+                  <div class="text-[11px] text-white/55 truncate mt-0.5">${escapeHtml(f.date)} · ${escapeHtml(f.aircraft || f.airlineName || f.airline || '')}</div>
+                </div>
+                <span class="text-xs font-bold text-periwinkle shrink-0 ml-2">${(f.distanceMi || 0).toLocaleString()} mi →</span>
+              </button>
+            `).join('') || '<p class="text-xs text-white/50">No completed flights in this category.</p>'}
+          </div>
+        </div>
+      `);
+    }
+
     function renderFlightStatsBody() {
+      const completed = getCompletedFlights();
       const filtered = selectedStatsYear === 'ALL'
-        ? flights
-        : flights.filter(f => getFlightYear(f) === selectedStatsYear);
+        ? completed
+        : completed.filter(f => getFlightYear(f) === selectedStatsYear);
 
       const totalMi = filtered.reduce((acc, f) => acc + (f.distanceMi || 0), 0);
       const totalMin = filtered.reduce((acc, f) => acc + (f.durationMin || 0), 0);
@@ -2987,14 +3091,14 @@
 
       let intlCount = 0, domCount = 0;
       filtered.forEach(f => {
-        const oC = AIRPORTS[f.orig]?.country;
-        const dC = AIRPORTS[f.dest]?.country;
+        const oC = normalizeCountryInfo(AIRPORTS[f.orig]?.code, AIRPORTS[f.orig]?.country).country;
+        const dC = normalizeCountryInfo(AIRPORTS[f.dest]?.code, AIRPORTS[f.dest]?.country).country;
         if (oC && dC && oC !== dC) intlCount++;
         else domCount++;
       });
 
       const bucketCounts = new Map();
-      flights.forEach(f => {
+      completed.forEach(f => {
         let key = getFlightYear(f);
         if (statsChartGranularity === 'month') {
           const m = new Date(f.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short' });
@@ -3049,7 +3153,7 @@
             </button>
           </div>
 
-          <div class="rounded-2xl bg-[#1D1D22] p-3.5 grid grid-cols-4 gap-2">
+          <div onclick="openStatsDrilldown('distance')" class="rounded-2xl bg-[#1D1D22] hover:bg-[#23232A] p-3.5 grid grid-cols-4 gap-2 cursor-pointer transition">
             <div>
               <div class="text-[19px] font-extrabold text-white">${hours.toLocaleString()}</div>
               <div class="text-xs text-white/50">hours</div>
@@ -3089,9 +3193,15 @@
         <div class="stat-card space-y-4">
           <div class="text-[18px] font-bold text-white">Flights</div>
           <div class="space-y-1">
-            <div class="text-[24px] font-extrabold text-white leading-none">${filtered.length} <span class="text-sm font-medium text-white/55">total</span></div>
-            <div class="text-sm font-bold text-white">${intlCount} <span class="font-normal text-white/55">international</span></div>
-            <div class="text-sm font-bold text-white">${domCount} <span class="font-normal text-white/55">domestic</span></div>
+            <button type="button" onclick="openStatsDrilldown('all')" class="text-left block hover:text-periwinkle transition">
+              <div class="text-[24px] font-extrabold text-white leading-none">${filtered.length} <span class="text-sm font-medium text-white/55">total →</span></div>
+            </button>
+            <button type="button" onclick="openStatsDrilldown('intl')" class="text-left block hover:text-periwinkle transition">
+              <div class="text-sm font-bold text-white">${intlCount} <span class="font-normal text-white/55">international →</span></div>
+            </button>
+            <button type="button" onclick="openStatsDrilldown('dom')" class="text-left block hover:text-periwinkle transition">
+              <div class="text-sm font-bold text-white">${domCount} <span class="font-normal text-white/55">domestic →</span></div>
+            </button>
           </div>
 
           <div class="flex items-center gap-2">
@@ -3145,21 +3255,21 @@
           ${topAirlines.length ? `
             <div class="grid grid-cols-2 gap-3">
               <div class="space-y-2">
-                <div class="text-[11px] uppercase tracking-wider text-white/45 font-bold">Airlines</div>
+                <button type="button" onclick="openStatsDrilldown('all-airlines')" class="text-[11px] uppercase tracking-wider text-white/45 hover:text-periwinkle font-bold">Airlines →</button>
                 ${topAirlines.map(([name, cnt]) => `
-                  <div class="flex items-center justify-between text-xs">
-                    <span class="text-white/85 truncate pr-2">${name}</span>
+                  <button type="button" onclick="openStatsDrilldown('airline', '${escapeHtml(name).replace(/'/g, "\\'")}')" class="w-full flex items-center justify-between text-xs hover:bg-white/[0.04] rounded px-1 py-0.5 transition">
+                    <span class="text-white/85 truncate pr-2">${escapeHtml(name)}</span>
                     <span class="font-bold text-periwinkle">${cnt}</span>
-                  </div>
+                  </button>
                 `).join('')}
               </div>
               <div class="space-y-2">
-                <div class="text-[11px] uppercase tracking-wider text-white/45 font-bold">Aircraft</div>
+                <button type="button" onclick="openStatsDrilldown('all-aircraft')" class="text-[11px] uppercase tracking-wider text-white/45 hover:text-periwinkle font-bold">Aircraft →</button>
                 ${topAircraft.map(([name, cnt]) => `
-                  <div class="flex items-center justify-between text-xs">
-                    <span class="text-white/85 truncate pr-2">${name}</span>
+                  <button type="button" onclick="openStatsDrilldown('aircraft', '${escapeHtml(name).replace(/'/g, "\\'")}')" class="w-full flex items-center justify-between text-xs hover:bg-white/[0.04] rounded px-1 py-0.5 transition">
+                    <span class="text-white/85 truncate pr-2">${escapeHtml(name)}</span>
                     <span class="font-bold text-emerald-400">${cnt}</span>
-                  </div>
+                  </button>
                 `).join('')}
               </div>
             </div>
