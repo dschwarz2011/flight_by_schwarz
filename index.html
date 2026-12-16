@@ -630,7 +630,7 @@
                 </div>
               </button>
 
-              <button onclick="openImportSyncModal('email')"
+              <button onclick="openImportSyncModal('screenshot')"
                 class="w-full flex items-center gap-3.5 p-2 rounded-2xl hover:bg-white/[0.04] transition text-left">
                 <div class="w-10 h-10 rounded-xl bg-[#1C1C22] flex items-center justify-center text-white/80">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -639,7 +639,7 @@
                     <rect x="7" y="7" width="10" height="10" rx="1" />
                   </svg>
                 </div>
-                <div class="text-[15px] font-semibold text-white">Scan boarding pass / Parse email</div>
+                <div class="text-[15px] font-semibold text-white">Import Screenshot</div>
               </button>
 
               <button onclick="openManualFlightForm()"
@@ -3494,6 +3494,27 @@
     }
 
     function openImportSyncModal(focusMode = 'file') {
+      if (focusMode === 'screenshot') {
+        openModal(`
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-white">Import Screenshot</h2>
+              <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+            </div>
+
+            <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-3">
+              <p class="text-xs text-white/60">Select a boarding pass or confirmation screenshot — it will automatically scan the text, look up the flight, and log it.</p>
+              <label class="block w-full py-3 rounded-xl bg-periwinkle text-center text-xs font-bold text-white cursor-pointer">
+                Choose Screenshot Image (PNG / JPG / WEBP)
+                <input type="file" accept="image/*" onchange="handleScreenshotOcrUpload(event)" class="hidden" />
+              </label>
+              <div id="screenshot-ocr-status" class="text-[11px] text-white/60"></div>
+            </div>
+          </div>
+        `);
+        return;
+      }
+
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -3502,31 +3523,12 @@
           </div>
 
           <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-2.5">
-            <div class="text-sm font-bold text-white">1. Upload MyFlights / CSV / JSON Export</div>
+            <div class="text-sm font-bold text-white">Upload MyFlights / CSV / JSON Export</div>
             <p class="text-xs text-white/60">Supports exports from <strong>MyFlights</strong> (.tsv, .csv, .myflights, .json), <strong>MyFlightradar24</strong>, <strong>Aviate</strong>, or Flight by Schwarz backups.</p>
             <label class="block w-full py-3 rounded-xl bg-periwinkle text-center text-xs font-bold text-white cursor-pointer">
               Select MyFlights / CSV / JSON File
               <input type="file" accept=".tsv,.csv,.json,.myflights,.txt,.xml" onchange="handleUniversalFileUpload(event)" class="hidden" />
             </label>
-          </div>
-
-          <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-2.5">
-            <div class="text-sm font-bold text-white">2. Import Screenshot / Boarding Pass Image</div>
-            <p class="text-xs text-white/60">Runs client-side OCR (Tesseract.js) in your browser on PNG/JPG screenshots and fills the extracted text so you can review or log it.</p>
-            <label class="block w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-center text-xs font-bold text-white cursor-pointer transition">
-              Choose Screenshot Image (PNG / JPG / WEBP)
-              <input type="file" accept="image/*" onchange="handleScreenshotOcrUpload(event)" class="hidden" />
-            </label>
-            <div id="screenshot-ocr-status" class="text-[11px] text-white/55"></div>
-          </div>
-
-          <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-2.5">
-            <div class="text-sm font-bold text-white">3. Paste Airline Confirmation Email or OCR Text</div>
-            <textarea id="email-raw-input" rows="4" placeholder="Paste confirmation text (e.g., United UA 1492 IAH to EWR on 2026-10-27)..."
-              class="w-full bg-[#111114] text-white text-xs p-3 rounded-xl border border-white/10 outline-none"></textarea>
-            <button onclick="parsePastedEmail()" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">
-              Extract & Log Flight
-            </button>
           </div>
         </div>
       `);
@@ -3805,7 +3807,6 @@
     async function handleScreenshotOcrUpload(e) {
       const file = e.target.files?.[0];
       const statusEl = document.getElementById('screenshot-ocr-status');
-      const textareaEl = document.getElementById('email-raw-input');
       if (!file) return;
 
       try {
@@ -3814,7 +3815,7 @@
         const result = await Tess.recognize(file, 'eng', {
           logger: m => {
             if (statusEl && m && m.status === 'recognizing text' && typeof m.progress === 'number') {
-              statusEl.textContent = `Recognizing text: ${Math.round(m.progress * 100)}%...`;
+              statusEl.textContent = `Scanning screenshot: ${Math.round(m.progress * 100)}%...`;
             }
           }
         });
@@ -3824,11 +3825,8 @@
           showToast('No text found in screenshot');
           return;
         }
-        if (textareaEl) {
-          textareaEl.value = extracted;
-        }
-        if (statusEl) statusEl.textContent = `Extracted ${extracted.length} chars into box below — review and click "Extract & Log Flight".`;
-        showToast('Screenshot text extracted');
+        if (statusEl) statusEl.textContent = 'Extracted text — identifying flight...';
+        await parsePastedEmail(extracted, statusEl);
       } catch (err) {
         console.error('Screenshot OCR error:', err);
         if (statusEl) statusEl.textContent = `OCR failed: ${err.message}`;
@@ -3902,6 +3900,15 @@
         }
       }
 
+      const dmy = text.match(/\b(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(20\d{2})\b/i);
+      if (dmy) {
+        const mm = monthMap[dmy[2].toLowerCase()];
+        const dd = parseInt(dmy[1], 10);
+        if (mm && dd >= 1 && dd <= 31) {
+          return `${dmy[3]}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+      }
+
       const slash = text.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
       if (slash) {
         const mm = parseInt(slash[1], 10);
@@ -3913,18 +3920,47 @@
       return new Date().toISOString().slice(0, 10);
     }
 
-    function parsePastedEmail() {
-      const raw = document.getElementById('email-raw-input')?.value || '';
+    function resolveCityToIataFromText(cityName, hint = '') {
+      const cLow = (cityName || '').trim().toLowerCase();
+      const hLow = (hint || '').trim().toLowerCase();
+      if (!cLow) return null;
+      if (hLow.length === 3 && AIRPORTS[hLow.toUpperCase()]) return hLow.toUpperCase();
+
+      const matches = Object.entries(AIRPORTS).filter(([, a]) =>
+        a && a.city && a.city.toLowerCase() === cLow && (!a.type || a.type === 'large_airport' || a.type === 'medium_airport')
+      );
+      if (!matches.length) return null;
+      if (hLow) {
+        const hinted = matches.find(([, a]) => (a.name || '').toLowerCase().includes(hLow));
+        if (hinted) return hinted[0];
+      }
+      const large = matches.find(([, a]) => a.type === 'large_airport' || !a.type);
+      return (large || matches[0])[0];
+    }
+
+    async function parsePastedEmail(rawOverride = null, statusEl = null) {
+      const raw = (typeof rawOverride === 'string' ? rawOverride : document.getElementById('email-raw-input')?.value) || '';
       if (!raw.trim()) {
-        showToast('Paste confirmation text or upload a screenshot first');
+        showToast('Upload a screenshot first');
         return;
       }
 
+      const airlineHints = [
+        [/\bsouthwest\b/i, 'WN'], [/\bunited\b/i, 'UA'], [/\bdelta\b/i, 'DL'],
+        [/\bamerican\b/i, 'AA'], [/\balaska\b/i, 'AS'], [/\bjetblue\b/i, 'B6'],
+        [/\bair\s*france\b/i, 'AF'], [/\bklm\b/i, 'KL'], [/\blufthansa\b/i, 'LH'],
+        [/\bbritish\s*airways\b/i, 'BA'], [/\bspirit\b/i, 'NK'], [/\bfrontier\b/i, 'F9']
+      ];
+      const detectedCarrier = (airlineHints.find(([re]) => re.test(raw)) || [])[1] || '';
+
       const labeledFn = raw.match(/\b(?:flight|flt)\s*(?:no\.?|number|#)?\s*[:#\-]?\s*([A-Z]{2})\s?(\d{1,4})\b/i);
       const anyFn = raw.match(/\b([A-Z]{2})\s?(\d{1,4})\b(?!\s*[:.%])/);
-      const fn = labeledFn
+      const bareFn = detectedCarrier ? raw.match(/\b(?:flight|flt)\s*(?:no\.?|number|#)?\s*[:#\-]?\s*(\d{1,4})\b(?!\s*[:.%])/i) : null;
+      let fn = labeledFn
         ? `${labeledFn[1].toUpperCase()}${labeledFn[2]}`
-        : (anyFn ? `${anyFn[1].toUpperCase()}${anyFn[2]}` : 'FL000');
+        : (anyFn && !/^(AM|PM|AT|IN|ON|TO|BY|OF|OR)$/i.test(anyFn[1])
+          ? `${anyFn[1].toUpperCase()}${anyFn[2]}`
+          : (bareFn ? `${detectedCarrier}${bareFn[1]}` : 'FL000'));
 
       const stop3 = new Set([
         'THE', 'AND', 'FOR', 'ARE', 'BUT', 'NOT', 'YOU', 'ALL', 'NOW', 'NEW', 'WAY', 'WHO',
@@ -3940,7 +3976,7 @@
       const parenRe = /\(([A-Z]{3})\)/g;
       while ((m = parenRe.exec(raw)) !== null) pushCode(m[1]);
       if (codes.length < 2) {
-        const routeRe = /\b([A-Z]{3})\s*(?:->|→|–|—|to)\s*([A-Z]{3})\b/g;
+        const routeRe = /\b([A-Z]{3})\s*(?:->|→|–|—|-|to)\s*([A-Z]{3})\b/g;
         while ((m = routeRe.exec(raw)) !== null) {
           pushCode(m[1]);
           pushCode(m[2]);
@@ -3951,15 +3987,73 @@
         while ((m = bareRe.exec(raw)) !== null) pushCode(m[1]);
       }
 
-      if (codes.length < 2 || codes[0] === codes[1]) {
-        showToast('Could not detect 2 airport codes (e.g. HOU → DAL) — check the text above');
-        return;
+      // City-name route fallback (e.g. "Denver to Houston (Hobby)" or "Copenhagen -> Houston")
+      if (codes.length < 2) {
+        const cityRoute = raw.match(/\b([A-Z][a-zA-Z\.\-']+(?:\s+[A-Z][a-zA-Z\.\-']+){0,2})(?:,\s*[A-Z]{2})?(?:\s*\(([^)]{2,25})\))?\s*(?:->|→|–|—|\bto\b)\s*([A-Z][a-zA-Z\.\-']+(?:\s+[A-Z][a-zA-Z\.\-']+){0,2})(?:,\s*[A-Z]{2})?(?:\s*\(([^)]{2,25})\))?/i);
+        if (cityRoute) {
+          const oCode = resolveCityToIataFromText(cityRoute[1], cityRoute[2]);
+          const dCode = resolveCityToIataFromText(cityRoute[3], cityRoute[4]);
+          if (oCode && dCode && oCode !== dCode) {
+            codes.length = 0;
+            codes.push(oCode, dCode);
+          }
+        }
       }
-      const orig = codes[0];
-      const dest = codes[1];
+
+      // Loose city-name scan fallback across AIRPORTS large airports
+      if (codes.length < 2) {
+        const cityHits = [];
+        const rawLow = raw.toLowerCase();
+        for (const [iata, a] of Object.entries(AIRPORTS)) {
+          if (!a || !a.city || a.city.length < 4) continue;
+          if (a.type && a.type !== 'large_airport') continue;
+          const idx = rawLow.indexOf(a.city.toLowerCase());
+          if (idx >= 0) cityHits.push({ iata, idx });
+        }
+        cityHits.sort((a, b) => a.idx - b.idx);
+        for (const hit of cityHits) pushCode(hit.iata);
+      }
 
       const dateMatch = extractDateFromText(raw);
       const today = new Date().toISOString().slice(0, 10);
+
+      let orig = codes[0] || '';
+      let dest = codes[1] || '';
+      let apiDep = '';
+      let apiArr = '';
+      let apiAircraft = '';
+      let apiAirlineName = '';
+
+      // AeroDataBox fallback when OCR found flight # + date (or to enrich aircraft/times)
+      if (fn !== 'FL000' && FLIGHT_LOOKUP_PROXY_URL) {
+        try {
+          if (statusEl) statusEl.textContent = `Looking up ${fn} on ${dateMatch}...`;
+          const res = await fetch(`${FLIGHT_LOOKUP_PROXY_URL}?flight=${encodeURIComponent(fn)}&date=${encodeURIComponent(dateMatch)}`);
+          if (res.ok && res.status === 200) {
+            const legs = await res.json();
+            if (Array.isArray(legs) && legs.length) {
+              const leg = (orig && dest)
+                ? (legs.find(l => l?.departure?.airport?.iata?.toUpperCase() === orig && l?.arrival?.airport?.iata?.toUpperCase() === dest) || legs[0])
+                : legs[0];
+              if (!orig && leg?.departure?.airport?.iata) orig = leg.departure.airport.iata.toUpperCase();
+              if (!dest && leg?.arrival?.airport?.iata) dest = leg.arrival.airport.iata.toUpperCase();
+              apiDep = formatAeroLocalTime(leg?.departure?.scheduledTime?.local || '');
+              apiArr = formatAeroLocalTime(leg?.arrival?.scheduledTime?.local || '');
+              apiAircraft = leg?.aircraft?.model || '';
+              apiAirlineName = leg?.airline?.name || '';
+            }
+          }
+        } catch (err) {
+          console.warn('OCR AeroDataBox lookup skipped:', err);
+        }
+      }
+
+      if (!orig || !dest || orig === dest) {
+        const msg = `Could not identify route (${fn !== 'FL000' ? fn : 'no flight #'} on ${dateMatch}). Try a clearer screenshot or Add Flight manually.`;
+        if (statusEl) statusEl.textContent = msg;
+        showToast('Could not detect route from screenshot');
+        return;
+      }
 
       const pnrStop = new Set(['NUMBER', 'EMAIL', 'FLIGHT', 'TRAVEL', 'WINDOW', 'PLEASE', 'UPDATE', 'STATUS', 'DETAIL', 'DETAILS']);
       const pnrMatch = raw.match(/\b(?:confirmation\s*(?:code|number|no\.?|#)?|record\s*locator|pnr|booking\s*(?:ref(?:erence)?|code)|itinerary\s*#?)\s*(?:is\s+)?[:#\-]?\s*([A-Z0-9]{5,8})\b/i);
@@ -3968,8 +4062,10 @@
       const o = AIRPORTS[orig], d = AIRPORTS[dest];
       const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 1400;
       const acMatch = raw.match(/\b(?:Boeing\s+7\d7(?:-\d+)?(?:\s+MAX\s+\d+)?(?:\s+Dreamliner)?|Airbus\s+A3\d\d(?:-\d+)?(?:neo)?|Embraer\s+E\d+)\b/i);
-      const aircraft = acMatch ? acMatch[0] : '';
+      const aircraft = apiAircraft || (acMatch ? acMatch[0] : '');
       const times = extractTimesFromText(raw, orig, dest, aircraft);
+      const depTime = apiDep || times.depTime;
+      const arrTime = apiArr || times.arrTime;
 
       flights.unshift({
         id: 'em-' + Date.now(),
@@ -3977,12 +4073,12 @@
         tripTitle: `${o?.city || orig} → ${d?.city || dest}`,
         date: dateMatch,
         airline: fn.slice(0, 2),
-        airlineName: fn.slice(0, 2),
+        airlineName: apiAirlineName || fn.slice(0, 2),
         flightNo: fn,
         orig,
         dest,
-        depTime: times.depTime,
-        arrTime: times.arrTime,
+        depTime,
+        arrTime,
         dayOffset: times.dayOffset || 0,
         status: dateMatch > today ? 'Active' : 'Finished',
         statusLabel: 'On time',
@@ -3996,7 +4092,7 @@
       updateGlobeRoutes();
       closeModal();
       switchTab('flights');
-      showToast(`Parsed & added ${fn} (${orig} → ${dest} · ${times.depTime})`);
+      showToast(`Logged ${fn} (${orig} → ${dest} · ${depTime})`);
     }
 
     function openPassportModal() {
