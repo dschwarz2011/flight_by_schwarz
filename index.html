@@ -2527,17 +2527,25 @@
       let totalMiles = 0;
       let longHaulCount = 0;
 
-      getCompletedFlights().forEach(f => {
+      const airlineCounts = {};
+      const aircraftCounts = {};
+      const completedList = getCompletedFlights();
+
+      completedList.forEach(f => {
         const dist = f.distanceMi || 0;
         totalMiles += dist;
         if (dist >= 3000) longHaulCount++;
 
         const al = (f.airlineName || f.airline || '').trim();
-        if (al) uniqueAirlines.add(al);
+        if (al) {
+          uniqueAirlines.add(al);
+          airlineCounts[al] = (airlineCounts[al] || 0) + 1;
+        }
 
         const ac = (f.aircraft || '').trim();
         if (ac) {
           uniqueAircraft.add(ac);
+          aircraftCounts[ac] = (aircraftCounts[ac] || 0) + 1;
           if (/747|767|777|787|A330|A350|A380/i.test(ac)) widebodyLegs++;
         }
 
@@ -2612,7 +2620,7 @@
       const desertTrips = Math.ceil(desertTouches / 2);
 
       const xp = Math.round(
-        flights.length * 4 +
+        completedList.length * 4 +
         uniqueCountries.size * 35 +
         uniqueAirports.size * 8 +
         contCount * 120 +
@@ -2793,7 +2801,178 @@
         }
       ];
 
-      return { xp, currentRank, nextRank, scopes };
+      return {
+        xp,
+        currentRank,
+        nextRank,
+        scopes,
+        meta: {
+          completedCount: completedList.length,
+          continentVisits,
+          stateVisits,
+          islandVisits,
+          airlineCounts,
+          aircraftCounts
+        }
+      };
+    }
+
+    const ALL_CONTINENTS = ['North America', 'South America', 'Europe', 'Africa', 'Asia', 'Oceania', 'Antarctica'];
+    const ALL_US_STATES = [
+      'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
+      'MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC',
+      'SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'
+    ];
+
+    function getScopeMatchingFlights(scopeId) {
+      const completed = getCompletedFlights();
+      return completed.filter(f => {
+        const o = AIRPORTS[f.orig];
+        const d = AIRPORTS[f.dest];
+        if (scopeId === 'widebody') return /747|767|777|787|A330|A350|A380/i.test(f.aircraft || '');
+        if (scopeId === 'front-cabin') return normalizeCabinClass(f.cabinClass) !== 'Economy';
+        if (scopeId === 'transatlantic') {
+          if (!o || !d) return false;
+          return (o.lon < -30 && d.lon > -15 && o.lat > 20) || (d.lon < -30 && o.lon > -15 && o.lat > 20);
+        }
+        return [f.orig, f.dest].some(code => {
+          const ap = AIRPORTS[code];
+          if (!ap) return false;
+          if (scopeId === 'arctic') return ap.lat >= 60;
+          if (scopeId === 'southern-hemi') return ap.lat < 0;
+          if (scopeId === 'safari') return SAFARI_COUNTRIES.has(ap.country);
+          if (scopeId === 'mediterranean') return MED_AIRPORTS.has(code);
+          if (scopeId === 'latam-carib') return LATAM_CARIB_AIRPORTS.has(code);
+          if (scopeId === 'islands') return ISLAND_AIRPORTS.has(code);
+          if (scopeId === 'desert-canyon') return DESERT_CANYON_AIRPORTS.has(code);
+          return true;
+        });
+      });
+    }
+
+    function openScopeDetailModal(scopeId) {
+      const m = computeTravelMilestones();
+      const scope = m.scopes.find(s => s.id === scopeId);
+      if (!scope) return;
+
+      let bodyHtml = '';
+      if (scopeId === 'continents') {
+        const visited = ALL_CONTINENTS.filter(c => m.meta.continentVisits[c]);
+        const remaining = ALL_CONTINENTS.filter(c => !m.meta.continentVisits[c]);
+        bodyHtml = `
+          <div class="space-y-3">
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold mb-1.5">Visited (${visited.length})</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${visited.map(c => `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs font-semibold text-emerald-200">✓ ${c} (${m.meta.continentVisits[c]})</span>`).join('') || '<span class="text-xs text-white/50">None yet</span>'}
+              </div>
+            </div>
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-white/45 font-bold mb-1.5">Remaining (${remaining.length})</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${remaining.map(c => `<span class="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-xs text-white/60">${c}</span>`).join('') || '<span class="text-xs text-emerald-400">All 7 continents visited!</span>'}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (scopeId === 'states') {
+        const visited = ALL_US_STATES.filter(st => m.meta.stateVisits[st]).sort((a, b) => m.meta.stateVisits[b] - m.meta.stateVisits[a]);
+        const remaining = ALL_US_STATES.filter(st => !m.meta.stateVisits[st]);
+        bodyHtml = `
+          <div class="space-y-3">
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold mb-1.5">Visited (${visited.length} / 50)</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${visited.map(st => `<span class="px-2 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-200">${st} (${m.meta.stateVisits[st]})</span>`).join('') || '<span class="text-xs text-white/50">None yet</span>'}
+              </div>
+            </div>
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-white/45 font-bold mb-1.5">Still To Fly (${remaining.length})</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${remaining.map(st => `<span class="px-2 py-1 rounded-md bg-white/[0.05] border border-white/10 text-[11px] text-white/55">${st}</span>`).join('') || '<span class="text-xs text-emerald-400">All 50 states explored!</span>'}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (scopeId === 'countries') {
+        const countries = getVisitedCountries();
+        bodyHtml = `
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold mb-2">Stamps (${countries.length})</div>
+            <div class="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto no-scrollbar">
+              ${countries.map(c => `
+                <div class="rounded-xl bg-[#111114] p-2.5 border border-white/[0.06] flex items-center gap-2">
+                  <span class="text-lg">${c.flag}</span>
+                  <span class="text-xs font-semibold text-white truncate">${escapeHtml(c.country)}</span>
+                </div>
+              `).join('') || '<span class="text-xs text-white/50">No countries stamped yet.</span>'}
+            </div>
+          </div>
+        `;
+      } else if (scopeId === 'fleet-variety') {
+        const airlines = Object.entries(m.meta.airlineCounts).sort((a, b) => b[1] - a[1]);
+        const aircraft = Object.entries(m.meta.aircraftCounts).sort((a, b) => b[1] - a[1]);
+        bodyHtml = `
+          <div class="grid grid-cols-2 gap-3 max-h-64 overflow-y-auto no-scrollbar">
+            <div class="space-y-1.5">
+              <div class="text-[11px] uppercase tracking-wider text-periwinkle font-bold">Airlines (${airlines.length})</div>
+              ${airlines.map(([name, cnt]) => `<div class="flex justify-between text-xs"><span class="text-white/85 truncate pr-2">${escapeHtml(name)}</span><span class="font-bold text-periwinkle">${cnt}</span></div>`).join('')}
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold">Aircraft (${aircraft.length})</div>
+              ${aircraft.map(([name, cnt]) => `<div class="flex justify-between text-xs"><span class="text-white/85 truncate pr-2">${escapeHtml(name)}</span><span class="font-bold text-emerald-400">${cnt}</span></div>`).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        const matching = getScopeMatchingFlights(scopeId);
+        bodyHtml = `
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-periwinkle font-bold mb-2">Qualifying Flights (${matching.length})</div>
+            <div class="max-h-60 overflow-y-auto no-scrollbar space-y-2">
+              ${matching.slice(0, 30).map(f => `
+                <button type="button" onclick="openFlightDetail('${f.id}')"
+                  class="w-full p-2.5 rounded-xl bg-[#111114] hover:bg-[#1E1E24] border border-white/[0.06] flex items-center justify-between text-left transition">
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-white">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</div>
+                    <div class="text-[11px] text-white/50 truncate">${escapeHtml(f.date)}${f.aircraft ? ` · ${escapeHtml(f.aircraft)}` : ''}</div>
+                  </div>
+                  <span class="text-xs font-bold text-periwinkle shrink-0 ml-2">${(f.distanceMi || 0).toLocaleString()} mi →</span>
+                </button>
+              `).join('') || `<p class="text-xs text-white/55">${escapeHtml(scope.detail)}</p>`}
+            </div>
+          </div>
+        `;
+      }
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="openMilestonesModal()" class="text-xs font-bold text-periwinkle hover:text-white transition">← All Scopes</button>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+
+          <div class="rounded-2xl bg-[#1A1A20] p-4 border border-white/10 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="text-2xl">${scope.icon}</span>
+                <div>
+                  <div class="text-base font-bold text-white">${escapeHtml(scope.title)}</div>
+                  <div class="text-xs font-semibold text-periwinkle">${escapeHtml(scope.tier)}</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-white/[0.06] text-xs font-extrabold text-white">${escapeHtml(scope.value)}</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+              <div class="h-full bg-periwinkle rounded-full" style="width:${scope.pct}%"></div>
+            </div>
+            <div class="text-[11px] text-white/70">${escapeHtml(scope.detail)}</div>
+            <div class="text-[11px] text-emerald-400 font-semibold">Next goal: ${escapeHtml(scope.nextGoal)}</div>
+          </div>
+
+          ${bodyHtml}
+        </div>
+      `);
     }
 
     let activeScopeFilter = 'ALL';
@@ -2824,7 +3003,7 @@
           <div class="flex items-center justify-between">
             <div>
               <h2 class="text-lg font-bold text-white">Travel Ranks & ${m.scopes.length} Scopes</h2>
-              <p class="text-xs text-white/55">${unlockedCount} of ${m.scopes.length} scopes active · ${flights.length} flights logged</p>
+              <p class="text-xs text-white/55">${unlockedCount} of ${m.scopes.length} scopes active · ${m.meta.completedCount} completed flights</p>
             </div>
             <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
@@ -2865,7 +3044,8 @@
 
           <div class="space-y-2.5">
             ${visibleScopes.map(s => `
-              <div class="rounded-2xl bg-[#1A1A20] p-3.5 border ${s.unlocked ? 'border-white/[0.08]' : 'border-white/[0.04] opacity-75'} space-y-2">
+              <button type="button" onclick="openScopeDetailModal('${s.id}')"
+                class="w-full text-left rounded-2xl bg-[#1A1A20] hover:bg-[#212129] p-3.5 border ${s.unlocked ? 'border-white/[0.08]' : 'border-white/[0.04] opacity-75'} space-y-2 transition">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
                     <span class="text-xl">${s.icon}</span>
@@ -2874,14 +3054,14 @@
                       <div class="text-[11px] font-semibold ${s.unlocked ? 'text-periwinkle' : 'text-white/45'}">${s.tier}</div>
                     </div>
                   </div>
-                  <span class="px-2.5 py-1 rounded-lg bg-white/[0.06] text-xs font-extrabold text-white">${s.value}</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-white/[0.06] text-xs font-extrabold text-white">${s.value} →</span>
                 </div>
                 <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
                   <div class="h-full ${s.unlocked ? 'bg-periwinkle' : 'bg-white/25'} rounded-full" style="width:${s.pct}%"></div>
                 </div>
                 <div class="text-[11px] text-white/70">${escapeHtml(s.detail)}</div>
                 <div class="text-[10px] text-emerald-400/90 font-semibold">Next: ${escapeHtml(s.nextGoal)}</div>
-              </div>
+              </button>
             `).join('')}
           </div>
         </div>
@@ -2890,7 +3070,11 @@
 
     function getVisitedCountries() {
       const countryMap = new Map();
-      getCompletedFlights().forEach(f => {
+      const airlineCounts = {};
+      const aircraftCounts = {};
+      const completedList = getCompletedFlights();
+
+      completedList.forEach(f => {
         [f.orig, f.dest].forEach(code => {
           const ap = AIRPORTS[code];
           if (ap) {
@@ -2922,7 +3106,8 @@
       if (miniGridEl) {
         const highlights = m.scopes.slice(0, 3);
         miniGridEl.innerHTML = highlights.map(s => `
-          <div class="rounded-xl bg-black/35 border border-white/[0.06] p-2.5">
+          <button type="button" onclick="event.stopPropagation(); openScopeDetailModal('${s.id}')"
+            class="text-left rounded-xl bg-black/35 hover:bg-black/50 border border-white/[0.06] p-2.5 transition">
             <div class="flex items-center justify-between text-xs">
               <span>${s.icon}</span>
               <span class="font-extrabold text-white">${s.value}</span>
@@ -2931,7 +3116,7 @@
             <div class="w-full h-1 rounded-full bg-white/10 mt-1.5 overflow-hidden">
               <div class="h-full bg-sky-400 rounded-full" style="width:${s.pct}%"></div>
             </div>
-          </div>
+          </button>
         `).join('');
       }
 
