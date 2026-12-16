@@ -736,16 +736,160 @@
       }
     }
 
+    function formatAeroLocalTime(localStr) {
+      if (!localStr) return '';
+      const m = localStr.match(/(\d{2}):(\d{2})/);
+      if (!m) return '';
+      let hh = parseInt(m[1], 10);
+      const mm = m[2];
+      const ampm = hh >= 12 ? 'PM' : 'AM';
+      hh = hh % 12 || 12;
+      return `${hh}:${mm} ${ampm}`;
+    }
+
+    function applyFlightLookupFields(candidate) {
+      const form = document.getElementById('manual-flight-form');
+      if (!candidate || !form) return;
+
+      const setField = (name, val) => {
+        const el = form.querySelector(`[name="${name}"]`) || form.elements[name];
+        if (!el) return;
+        el.value = val;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+
+      setField('orig', candidate.orig);
+      setField('dest', candidate.dest);
+      setField('aircraft', candidate.aircraft || '');
+      if (candidate.depTime) setField('depTime', candidate.depTime);
+      if (candidate.arrTime) setField('arrTime', candidate.arrTime);
+
+      if (candidate.airlineName) {
+        form.dataset.airlineName = candidate.airlineName;
+      }
+      if (candidate.airline) {
+        form.dataset.airlineCode = candidate.airline;
+      }
+
+      const dateEl = form.querySelector('[name="date"]') || form.elements.date;
+      const statusElField = form.querySelector('[name="status"]') || form.elements.status;
+      const dateVal = (dateEl?.value || '').trim();
+      if (dateVal && statusElField) {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        setField('status', dateVal > todayStr ? 'Active' : 'Finished');
+      }
+    }
+
+    function selectAeroDataBoxCandidate(idx) {
+      const list = window._aeroDataBoxCandidates || [];
+      const candidate = list[idx];
+      if (!candidate) return;
+      applyFlightLookupFields(candidate);
+      const statusEl = document.getElementById('openflights-lookup-status');
+      if (statusEl) {
+        statusEl.textContent =
+          `Filled ${candidate.flightNo} (${candidate.orig} → ${candidate.dest})` +
+          (candidate.aircraft ? ` · ${candidate.aircraft}` : '') +
+          (candidate.depTime && candidate.arrTime ? ` · ${candidate.depTime} – ${candidate.arrTime}` : '') +
+          ` · Click Add to save.`;
+      }
+    }
+
     async function lookupOpenFlightsRoute() {
       const form = document.getElementById('manual-flight-form');
       const statusEl = document.getElementById('openflights-lookup-status');
       const resultsEl = document.getElementById('openflights-lookup-results');
       if (!form || !statusEl) return;
 
-      const rawFn = ((form.querySelector('[name="flightNo"]')?.value ?? form.elements.flightNo?.value) || '').trim().toUpperCase();
+      const rawFn = ((form.querySelector('[name="flightNo"]')?.value ?? form.elements.flightNo?.value) || '').replace(/\s+/g, '').toUpperCase();
       const dateInput = ((form.querySelector('[name="date"]')?.value ?? form.elements.date?.value) || '').trim();
       const origInput = ((form.querySelector('[name="orig"]')?.value ?? form.elements.orig?.value) || '').trim().toUpperCase();
       const destInput = ((form.querySelector('[name="dest"]')?.value ?? form.elements.dest?.value) || '').trim().toUpperCase();
+
+      if (resultsEl) {
+        resultsEl.innerHTML = '';
+        resultsEl.classList.add('hidden');
+      }
+
+      if (FLIGHT_LOOKUP_PROXY_URL) {
+        const missing = [];
+        if (!rawFn) missing.push('Flight Number');
+        if (!dateInput) missing.push('Date');
+        if (missing.length > 0) {
+          statusEl.textContent = `Enter ${missing.join(' and ')} first, then tap Lookup Flight.`;
+          return;
+        }
+
+        statusEl.textContent = `Looking up ${rawFn} on ${dateInput} via AeroDataBox...`;
+        try {
+          const url = `${FLIGHT_LOOKUP_PROXY_URL.replace(/\/$/, '')}?flight=${encodeURIComponent(rawFn)}&date=${encodeURIComponent(dateInput)}`;
+          const res = await fetch(url);
+
+          if (res.status === 204) {
+            statusEl.textContent = `No AeroDataBox flight found for ${rawFn} on ${dateInput}. You can fill fields manually or add Origin/Destination for OpenFlights fallback.`;
+            return;
+          }
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.message || `HTTP ${res.status}`);
+          }
+
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : [];
+          const candidates = list.map(item => {
+            const orig = (item?.departure?.airport?.iata || '').toUpperCase();
+            const dest = (item?.arrival?.airport?.iata || '').toUpperCase();
+            if (!orig || !dest) return null;
+            return {
+              flightNo: (item?.number || rawFn).replace(/\s+/g, '').toUpperCase(),
+              airline: (item?.airline?.iata || rawFn.slice(0, 2)).toUpperCase(),
+              airlineName: item?.airline?.name || '',
+              orig,
+              dest,
+              depTime: formatAeroLocalTime(item?.departure?.scheduledTime?.local || item?.departure?.revisedTime?.local || ''),
+              arrTime: formatAeroLocalTime(item?.arrival?.scheduledTime?.local || item?.arrival?.revisedTime?.local || ''),
+              aircraft: item?.aircraft?.model || ''
+            };
+          }).filter(Boolean);
+
+          if (!candidates.length) {
+            statusEl.textContent = `No scheduled route returned for ${rawFn} on ${dateInput}. Fill Origin/Destination manually or check the flight number.`;
+            return;
+          }
+
+          window._aeroDataBoxCandidates = candidates;
+          if (candidates.length === 1) {
+            selectAeroDataBoxCandidate(0);
+            return;
+          }
+
+          statusEl.textContent = `Found ${candidates.length} legs for ${rawFn} on ${dateInput} — select one to fill details:`;
+          if (resultsEl) {
+            resultsEl.classList.remove('hidden');
+            resultsEl.innerHTML = candidates.map((c, idx) => {
+              const oCity = AIRPORTS[c.orig]?.city || c.orig;
+              const dCity = AIRPORTS[c.dest]?.city || c.dest;
+              return `
+                <button type="button" onclick="selectAeroDataBoxCandidate(${idx})"
+                  class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2 bg-[#141418] hover:bg-[#1E1E25] border border-white/[0.08] hover:border-periwinkle/50 transition">
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-white truncate">${escapeHtml(c.flightNo)} · ${escapeHtml(c.orig)} → ${escapeHtml(c.dest)}</div>
+                    <div class="text-[10px] text-white/60 truncate">${escapeHtml(oCity)} → ${escapeHtml(dCity)}${c.aircraft ? ` · ${escapeHtml(c.aircraft)}` : ''}</div>
+                    <div class="text-[10px] text-emerald-400 font-semibold mt-0.5">${escapeHtml(c.depTime || '—')} – ${escapeHtml(c.arrTime || '—')}</div>
+                  </div>
+                  <span class="px-2 py-1 rounded-lg bg-periwinkle/20 text-[#9CA3FF] text-[10px] font-bold shrink-0">Select</span>
+                </button>
+              `;
+            }).join('');
+          }
+          return;
+        } catch (err) {
+          console.error('AeroDataBox lookup failed:', err);
+          statusEl.textContent = `AeroDataBox lookup failed (${err.message}). Check your RapidAPI key in Settings or fill Origin/Destination manually.`;
+          return;
+        }
+      }
 
       const missing = [];
       if (!rawFn) missing.push('Flight Number');
@@ -754,17 +898,8 @@
       if (!/^[A-Z]{3}$/.test(destInput)) missing.push('Destination IATA');
 
       if (missing.length > 0) {
-        if (resultsEl) {
-          resultsEl.innerHTML = '';
-          resultsEl.classList.add('hidden');
-        }
-        statusEl.textContent = `Required before lookup: ${missing.join(', ')}. Please fill all 4 fields first.`;
+        statusEl.textContent = `Required before lookup: ${missing.join(', ')}.`;
         return;
-      }
-
-      if (resultsEl) {
-        resultsEl.innerHTML = '';
-        resultsEl.classList.add('hidden');
       }
 
       if (!openFlightsRoutesLoaded || !openFlightsPlanesLoaded) {
@@ -829,6 +964,7 @@
 
     const STORAGE_KEY = 'flight_by_schwarz_clean_v1';
     const GIST_CFG_KEY = 'flight_by_schwarz_gist_cfg_v1';
+    const FLIGHT_LOOKUP_PROXY_URL = 'https://flight-sync-dispatcher.dschwarz2011.workers.dev/lookup';
     const GIST_FILENAME = 'flight-by-schwarz-db.json';
 
     let flights = [];
@@ -2861,13 +2997,13 @@
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="lookupOpenFlightsRoute()"
                 class="px-2.5 py-1.5 rounded-xl bg-periwinkle/20 hover:bg-periwinkle/30 text-[#9CA3FF] text-xs font-bold transition">
-                Lookup Route
+                Lookup Flight
               </button>
               <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
             </div>
           </div>
           <div id="openflights-lookup-status" class="text-[11px] text-white/55 bg-[#18181D] px-3 py-2 rounded-xl border border-white/[0.06]">
-            Enter <strong>Flight Number</strong>, <strong>Date</strong>, <strong>Origin IATA</strong>, and <strong>Destination IATA</strong>, tap <strong>Lookup Route</strong>, and select a result to fill aircraft and times—or fill everything manually and click <strong>Add</strong>.
+            Enter <strong>Flight Number</strong> and <strong>Date</strong>, then tap <strong>Lookup Flight</strong> to auto-fill route, times, and aircraft.
           </div>
           <div id="openflights-lookup-results" class="hidden max-h-36 overflow-y-auto no-scrollbar space-y-1.5"></div>
 
@@ -2954,7 +3090,8 @@
       const flightNo = fd.get('flightNo').toString().trim().toUpperCase();
       const orig = fd.get('orig').toString().trim().toUpperCase();
       const dest = fd.get('dest').toString().trim().toUpperCase();
-      const airline = flightNo.slice(0, 2);
+      const airline = (e.target.dataset.airlineCode || flightNo.slice(0, 2)).toUpperCase();
+      const airlineName = e.target.dataset.airlineName || airline;
 
       const o = AIRPORTS[orig];
       const d = AIRPORTS[dest];
@@ -2966,7 +3103,7 @@
         tripTitle: `${o?.city || orig} → ${d?.city || dest}`,
         date: fd.get('date'),
         airline,
-        airlineName: airline,
+        airlineName,
         flightNo,
         orig,
         dest,
