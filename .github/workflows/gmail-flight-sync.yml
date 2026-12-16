@@ -771,7 +771,7 @@ jobs:
                   cutoff_epoch = DEFAULT_THREE_DAYS_AGO_EPOCH
 
               service = get_gmail_service(refresh_token)
-              query = f"(label:{sync_label} OR ((from:dschwarz2011@gmail.com OR from:bbschwarz17@gmail.com) subject:{sync_label})) after:{cutoff_epoch}"
+              query = f"label:{sync_label} after:{cutoff_epoch}"
               res = service.users().messages().list(userId="me", q=query, maxResults=25).execute()
               messages = res.get("messages", [])
 
