@@ -475,13 +475,14 @@ jobs:
               return itinerary_signals >= 2
 
           def extract_flight_date(text, fallback_str):
-              iso_match = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
+              cleaned_text = re.sub(r"(?i:\b(?:date\s+of\s+issuance|issued(?:\s+on)?)\b)\s*[:\-]?\s*[^\n]{0,30}", " ", text)
+              iso_match = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", cleaned_text)
               if iso_match:
                   return iso_match.group(1)
 
               named_with_day = re.search(
                   r"\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(20\d{2})\b",
-                  text,
+                  cleaned_text,
                   re.I,
               )
               if named_with_day:
@@ -496,7 +497,7 @@ jobs:
 
               dmy_with_day = re.search(
                   r"\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(20\d{2})\b",
-                  text,
+                  cleaned_text,
                   re.I,
               )
               if dmy_with_day:
@@ -511,7 +512,7 @@ jobs:
 
               named_plain = re.search(
                   r"\b([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(20\d{2})\b",
-                  text,
+                  cleaned_text,
                   re.I,
               )
               if named_plain:
@@ -526,7 +527,7 @@ jobs:
 
               dmy_plain = re.search(
                   r"\b(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(20\d{2})\b",
-                  text,
+                  cleaned_text,
                   re.I,
               )
               if dmy_plain:
@@ -539,7 +540,7 @@ jobs:
                       except ValueError:
                           pass
 
-              slash_match = re.search(r"\b(\d{1,2})/(\d{1,2})/(20\d{2})\b", text)
+              slash_match = re.search(r"\b(\d{1,2})/(\d{1,2})/(20\d{2})\b", cleaned_text)
               if slash_match:
                   month = int(slash_match.group(1))
                   day = int(slash_match.group(2))
@@ -616,7 +617,7 @@ jobs:
                   fn_alt = re.sub(r"^([A-Z]{2})(\d+)$", lambda mm: f"{mm.group(1)}0*{mm.group(2)}", fn)
                   for pat in (rf"\b{fn_alt}\b", rf"\b{orig}\b.{{0,80}}\b{dest}\b"):
                       for mm in re.finditer(pat, text):
-                          snippets.append(text[max(0, mm.start() - 25):min(len(text), mm.end() + 140)])
+                          snippets.append(text[max(0, mm.start() - 10):min(len(text), mm.end() + 120)])
                   leg_ctx = "\n".join(snippets) if snippets else text
                   enriched_legs.append((fn, orig, dest, leg_ctx))
               return enriched_legs
