@@ -494,6 +494,21 @@ jobs:
                       except ValueError:
                           pass
 
+              dmy_with_day = re.search(
+                  r"\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(20\d{2})\b",
+                  text,
+                  re.I,
+              )
+              if dmy_with_day:
+                  month = MONTH_MAP.get(dmy_with_day.group(2).lower())
+                  if month:
+                      day = int(dmy_with_day.group(1))
+                      year = int(dmy_with_day.group(3))
+                      try:
+                          return dt.date(year, month, day).isoformat()
+                      except ValueError:
+                          pass
+
               named_plain = re.search(
                   r"\b([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(20\d{2})\b",
                   text,
@@ -504,6 +519,21 @@ jobs:
                   if month:
                       day = int(named_plain.group(2))
                       year = int(named_plain.group(3))
+                      try:
+                          return dt.date(year, month, day).isoformat()
+                      except ValueError:
+                          pass
+
+              dmy_plain = re.search(
+                  r"\b(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(20\d{2})\b",
+                  text,
+                  re.I,
+              )
+              if dmy_plain:
+                  month = MONTH_MAP.get(dmy_plain.group(2).lower())
+                  if month:
+                      day = int(dmy_plain.group(1))
+                      year = int(dmy_plain.group(3))
                       try:
                           return dt.date(year, month, day).isoformat()
                       except ValueError:
@@ -520,6 +550,76 @@ jobs:
                       pass
 
               return fallback_str
+
+          def normalize_flight_no(fn):
+              m = re.match(r"^([A-Z]{2})0*(\d{1,4})$", (fn or "").upper())
+              return f"{m.group(1)}{m.group(2)}" if m else (fn or "").upper()
+
+          def extract_leg_metadata(seg_text):
+              cabin = "Economy"
+              if re.search(r"\b(?:la\s+premi[eè]re|first\s*class)\b", seg_text, re.I):
+                  cabin = "First Class"
+              elif re.search(r"\bbusiness\b", seg_text, re.I):
+                  cabin = "Business"
+              elif re.search(r"\bpremium\s*economy\b", seg_text, re.I):
+                  cabin = "Premium Economy"
+
+              seat_m = re.search(r"\bseat\b[^A-Z0-9]{0,12}(\d{1,2}[A-Z])\b", seg_text, re.I)
+              seat = seat_m.group(1).upper() if seat_m else ""
+
+              ac_m = re.search(
+                  r"\b((?:Boeing|Airbus|Embraer|Bombardier|McDonnell\s+Douglas|ATR|De\s+Havilland)\s+[A-Za-z0-9\-]+(?:\s+MAX\s+\d+)?)\b",
+                  seg_text,
+                  re.I,
+              )
+              aircraft = ac_m.group(1).strip() if ac_m else ""
+              return cabin, seat, aircraft
+
+          def extract_flight_legs(text, airport_coords, airline_codes, iata_to_names, detected_airline):
+              non_carrier_2 = {"AT", "IN", "ON", "TO", "BY", "OF", "OR", "AS", "IS", "IT", "NO", "AM", "PM", "US", "AN", "BE", "IF"}
+              legs = []
+              seen_pairs = set()
+
+              # Pattern A: "KL1266 CPH→AMS" or "Flight KL1266 CPH -> AMS"
+              for m in re.finditer(r"\b([A-Z]{2})\s?(\d{1,4})\b.{0,30}?\b([A-Z]{3})\s*(?:->|→|–|—|-)\s*([A-Z]{3})\b", text):
+                  al, num, o, d = m.group(1), m.group(2), m.group(3), m.group(4)
+                  if al in non_carrier_2 or al not in iata_to_names or o == d:
+                      continue
+                  if _is_valid_airport_code(o, airport_coords, text) and _is_valid_airport_code(d, airport_coords, text):
+                      fn = normalize_flight_no(f"{al}{num}")
+                      if (o, d) not in seen_pairs:
+                          seen_pairs.add((o, d))
+                          legs.append((fn, o, d))
+
+              # Pattern B: "CPH ... KL1266 ... AMS" (Air France / KLM Trip Details block)
+              if not legs:
+                  for m in re.finditer(r"\b([A-Z]{3})\b.{0,45}?\b([A-Z]{2})\s?(\d{1,4})\b.{0,25}?\b([A-Z]{3})\b", text):
+                      o, al, num, d = m.group(1), m.group(2), m.group(3), m.group(4)
+                      if al in non_carrier_2 or al not in iata_to_names or o == d:
+                          continue
+                      if _is_valid_airport_code(o, airport_coords, text) and _is_valid_airport_code(d, airport_coords, text):
+                          fn = normalize_flight_no(f"{al}{num}")
+                          if (o, d) not in seen_pairs:
+                              seen_pairs.add((o, d))
+                              legs.append((fn, o, d))
+
+              if not legs:
+                  fn = extract_flight_number(text, airline_codes, iata_to_names, detected_airline)
+                  orig, dest = extract_route_pair(text, airport_coords)
+                  if fn and orig and dest:
+                      legs.append((normalize_flight_no(fn), orig, dest))
+
+              enriched_legs = []
+              for fn, orig, dest in legs:
+                  # Build a focused context window around this leg's flight number / route
+                  snippets = []
+                  fn_alt = re.sub(r"^([A-Z]{2})(\d+)$", lambda mm: f"{mm.group(1)}0*{mm.group(2)}", fn)
+                  for pat in (rf"\b{fn_alt}\b", rf"\b{orig}\b.{{0,80}}\b{dest}\b"):
+                      for mm in re.finditer(pat, text):
+                          snippets.append(text[max(0, mm.start() - 25):min(len(text), mm.end() + 140)])
+                  leg_ctx = "\n".join(snippets) if snippets else text
+                  enriched_legs.append((fn, orig, dest, leg_ctx))
+              return enriched_legs
 
           def get_gmail_service(refresh_token):
               creds = Credentials(
@@ -705,77 +805,80 @@ jobs:
                       continue
 
                   detected_airline = detect_airline_code(text, airline_codes, sender)
-                  flight_no = extract_flight_number(text, airline_codes, iata_to_names, detected_airline)
-                  orig, dest = extract_route_pair(text, airport_coords)
-                  if not is_likely_flight_email(text, subject, conf_code, flight_no, orig, dest):
+                  legs = extract_flight_legs(text, airport_coords, airline_codes, iata_to_names, detected_airline)
+                  first_fn, first_orig, first_dest = (legs[0][0], legs[0][1], legs[0][2]) if legs else (None, None, None)
+                  if not is_likely_flight_email(text, subject, conf_code, first_fn, first_orig, first_dest):
                       skipped_non_flight += 1
                       print(
                           f"[{label_name}] Skipped non-flight msg={m['id']}: "
-                          f"conf={conf_code} airline={detected_airline} fn={flight_no} route={orig}->{dest} subj={subject[:50]!r}"
+                          f"conf={conf_code} airline={detected_airline} fn={first_fn} route={first_orig}->{first_dest} subj={subject[:50]!r}"
                       )
                       continue
 
-                  flight_date = extract_flight_date(text, today_str)
-                  carrier_code = detected_airline or (flight_no[:2] if flight_no[:2].isalpha() else "")
-                  if detected_airline and not flight_no[:2].isalpha():
-                      flight_no = f"{detected_airline}{flight_no}"
-                  dedup_key = f"{flight_date}|{flight_no}|{orig}|{dest}"
-                  if dedup_key in seen_keys:
-                      continue
-                  seen_keys.add(dedup_key)
+                  for leg_idx, (flight_no, orig, dest, leg_ctx) in enumerate(legs):
+                      flight_date = extract_flight_date(leg_ctx, "") or extract_flight_date(text, today_str)
+                      carrier_code = flight_no[:2] if flight_no[:2].isalpha() else (detected_airline or "")
+                      if detected_airline and not flight_no[:2].isalpha():
+                          flight_no = f"{detected_airline}{flight_no}"
+                      dedup_key = f"{flight_date}|{flight_no}|{orig}|{dest}"
+                      if dedup_key in seen_keys:
+                          continue
+                      seen_keys.add(dedup_key)
 
-                  o_lat, o_lon, o_city, _, _ = airport_coords[orig]
-                  d_lat, d_lon, d_city, _, _ = airport_coords[dest]
-                  dist = haversine_miles(o_lat, o_lon, d_lat, d_lon)
-                  dep_time, arr_time, dur_min = extract_flight_times(text, dist)
+                      o_lat, o_lon, o_city, _, _ = airport_coords[orig]
+                      d_lat, d_lon, d_city, _, _ = airport_coords[dest]
+                      dist = haversine_miles(o_lat, o_lon, d_lat, d_lon)
+                      dep_time, arr_time, dur_min = extract_flight_times(leg_ctx, dist)
+                      cabin_class, seat_str, ctx_aircraft = extract_leg_metadata(leg_ctx)
 
-                  aircraft_name = ""
-                  for eq_list in routes_map.get(f"{carrier_code}|{orig}|{dest}", []):
-                      for tok in eq_list.split():
-                          if tok.upper() in planes_map:
-                              aircraft_name = planes_map[tok.upper()]
-                              break
-                      if aircraft_name:
-                          break
+                      aircraft_name = ctx_aircraft
+                      if not aircraft_name:
+                          for eq_list in routes_map.get(f"{carrier_code}|{orig}|{dest}", []):
+                              for tok in eq_list.split():
+                                  if tok.upper() in planes_map:
+                                      aircraft_name = planes_map[tok.upper()]
+                                      break
+                              if aircraft_name:
+                                  break
 
-                  airline_display = iata_display_name.get(carrier_code, carrier_code)
-                  try:
-                      details = lookup_flight_details(flight_no, flight_date, orig, dest)
-                      if details:
-                          if details["aircraft"]:
-                              aircraft_name = details["aircraft"]
-                          if details["airlineName"]:
-                              airline_display = details["airlineName"]
-                          if details["depTime"]:
-                              dep_time = details["depTime"]
-                          if details["arrTime"]:
-                              arr_time = details["arrTime"]
-                  except Exception as exc:
-                      print(f"[{label_name}] AeroDataBox enrich skipped for {flight_no} ({flight_date}): {exc}")
+                      airline_display = iata_display_name.get(carrier_code, carrier_code)
+                      try:
+                          details = lookup_flight_details(flight_no, flight_date, orig, dest)
+                          if details:
+                              if details["aircraft"] and not aircraft_name:
+                                  aircraft_name = details["aircraft"]
+                              if details["airlineName"]:
+                                  airline_display = details["airlineName"]
+                              if details["depTime"]:
+                                  dep_time = details["depTime"]
+                              if details["arrTime"]:
+                                  arr_time = details["arrTime"]
+                      except Exception as exc:
+                          print(f"[{label_name}] AeroDataBox enrich skipped for {flight_no} ({flight_date}): {exc}")
 
-                  merged_flights.insert(0, {
-                      "id": f"gm-{m['id']}-{added}",
-                      "tripId": f"trip-gm-{m['id']}",
-                      "tripTitle": f"{o_city} → {d_city}",
-                      "date": flight_date,
-                      "airline": carrier_code,
-                      "airlineName": airline_display,
-                      "flightNo": flight_no,
-                      "orig": orig,
-                      "dest": dest,
-                      "depTime": dep_time,
-                      "arrTime": arr_time,
-                      "dayOffset": 0,
-                      "status": "Active" if flight_date > today_str else "Finished",
-                      "statusLabel": "On time",
-                      "cabinClass": "Economy",
-                      "aircraft": aircraft_name,
-                      "seat": "",
-                      "pnr": conf_code,
-                      "distanceMi": dist,
-                      "durationMin": dur_min,
-                  })
-                  added += 1
+                      merged_flights.insert(0, {
+                          "id": f"gm-{m['id']}-{leg_idx}",
+                          "tripId": f"trip-gm-{m['id']}",
+                          "tripTitle": f"{o_city} → {d_city}",
+                          "date": flight_date,
+                          "airline": carrier_code,
+                          "airlineName": airline_display,
+                          "flightNo": flight_no,
+                          "orig": orig,
+                          "dest": dest,
+                          "depTime": dep_time,
+                          "arrTime": arr_time,
+                          "dayOffset": 0,
+                          "status": "Active" if flight_date > today_str else "Finished",
+                          "statusLabel": "On time",
+                          "cabinClass": cabin_class,
+                          "aircraft": aircraft_name,
+                          "seat": seat_str,
+                          "pnr": conf_code,
+                          "distanceMi": dist,
+                          "durationMin": dur_min,
+                      })
+                      added += 1
 
               enriched_existing = 0
               for f in merged_flights:
