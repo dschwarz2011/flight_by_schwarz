@@ -604,7 +604,7 @@ jobs:
                   cabin = "First Class"
               elif re.search(r"\bbusiness\b", seg_text, re.I):
                   cabin = "Business"
-              elif re.search(r"\bpremium\s*economy\b", seg_text, re.I):
+              elif re.search(r"\bpremium(?:\s*economy)?\b", seg_text, re.I):
                   cabin = "Premium Economy"
 
               seat_m = re.search(r"\bseat\b[^A-Z0-9]{0,12}(\d{1,2}[A-Z])\b", seg_text, re.I)

@@ -270,10 +270,10 @@
               </svg>
             </button>
             <button onclick="switchTab('add', 'manual')"
-              class="p-1.5 text-white/90 hover:text-white active:scale-95 transition" title="Quick Add Flight">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
-                <path
-                  d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z" />
+              class="p-1.5 text-white/90 hover:text-white active:scale-95 transition" title="Add Flight">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
               </svg>
             </button>
           </div>
@@ -2107,7 +2107,16 @@
                   <span class="text-[13px] font-bold text-white tracking-wide">${leg.flightNo}</span>
                   ${leg.cabinClass ? `<span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-semibold text-white/65">${escapeHtml(normalizeCabinClass(leg.cabinClass))}</span>` : ''}
                 </div>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider ${badgeCls}">${badgeText}</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="event.stopPropagation(); openEditFlightForm('${leg.id}')" title="Edit Flight"
+                    class="p-1 rounded-md text-white/45 hover:text-white hover:bg-white/10 transition">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider ${badgeCls}">${badgeText}</span>
+                </div>
               </div>
 
               <div class="grid grid-cols-3 items-center">
@@ -3238,6 +3247,8 @@
           </div>
 
           <div class="flex items-center gap-2 pt-1">
+            <button type="button" onclick="openEditFlightForm('${f.id}')"
+              class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Edit</button>
             <a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').toLowerCase()}" target="_blank"
               class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">Live Radar (FR24)</a>
             <button onclick="deleteFlight('${f.id}')"
@@ -3339,10 +3350,17 @@
       openManualFlightForm('', { airline, airlineName, orig, origCity, dest, destCity });
     }
 
+    function openEditFlightForm(id) {
+      const f = flights.find(x => x.id === id);
+      if (!f) return;
+      openManualFlightForm(f.flightNo || '', { ...f, editId: f.id });
+    }
+
     function openManualFlightForm(prefillCode = '', preset = {}) {
       loadOpenFlightsRoutes();
       loadOpenFlightsPlanes();
-      const flightVal = prefillCode || (preset.airline ? preset.airline : '');
+      const isEdit = Boolean(preset.editId);
+      const flightVal = prefillCode || (preset.flightNo || (preset.airline ? preset.airline : ''));
       const dateVal = preset.date || '';
       const origVal = preset.orig || '';
       const destVal = preset.dest || '';
@@ -3350,13 +3368,20 @@
       const arrVal = preset.arrTime || '';
       const aircraftVal = preset.aircraft || '';
       const seatVal = preset.seat || '';
+      const pnrVal = preset.pnr || '';
+      const cabinVal = normalizeCabinClass(preset.cabinClass || 'Economy');
+      const statusVal = preset.status || 'Active';
 
       openModal(`
-        <form id="manual-flight-form" onsubmit="submitManualFlight(event)" class="space-y-3.5">
+        <form id="manual-flight-form" onsubmit="submitManualFlight(event)"
+          data-edit-id="${escapeHtml(preset.editId || '')}"
+          data-airline-code="${escapeHtml(preset.airline || '')}"
+          data-airline-name="${escapeHtml(preset.airlineName || '')}"
+          class="space-y-3.5">
           <div class="flex items-center justify-between">
             <div>
-              <h2 class="text-lg font-bold text-white">Add Flight</h2>
-              <p class="text-[11px] text-white/50">Enter Flight # & Date and tap Lookup Route, or fill fields manually</p>
+              <h2 class="text-lg font-bold text-white">${isEdit ? 'Edit Flight' : 'Add Flight'}</h2>
+              <p class="text-[11px] text-white/50">${isEdit ? 'Update flight details or tap Lookup Flight to refresh' : 'Enter Flight # & Date and tap Lookup Flight, or fill manually'}</p>
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="lookupOpenFlightsRoute()"
@@ -3410,21 +3435,26 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-3 gap-2">
             <div>
               <label class="text-[11px] text-white/50">Cabin Class</label>
-              <select name="cabinClass" class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none">
-                <option value="Economy">Economy</option>
-                <option value="Premium Economy">Premium Economy</option>
-                <option value="Business">Business</option>
-                <option value="First Class">First Class</option>
-                <option value="Private">Private</option>
+              <select name="cabinClass" class="w-full mt-1 bg-[#1C1C22] text-white text-xs px-2.5 py-2.5 rounded-xl border border-white/10 outline-none">
+                <option value="Economy" ${cabinVal === 'Economy' ? 'selected' : ''}>Economy</option>
+                <option value="Premium Economy" ${cabinVal === 'Premium Economy' ? 'selected' : ''}>Premium Economy</option>
+                <option value="Business" ${cabinVal === 'Business' ? 'selected' : ''}>Business</option>
+                <option value="First Class" ${cabinVal === 'First Class' ? 'selected' : ''}>First Class</option>
+                <option value="Private" ${cabinVal === 'Private' ? 'selected' : ''}>Private</option>
               </select>
             </div>
             <div>
               <label class="text-[11px] text-white/50">Seat</label>
-              <input name="seat" value="${escapeHtml(seatVal)}" placeholder="e.g. 2A or 14F"
-                class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none" />
+              <input name="seat" value="${escapeHtml(seatVal)}" placeholder="e.g. 14F"
+                class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-2.5 py-2.5 rounded-xl border border-white/10 outline-none" />
+            </div>
+            <div>
+              <label class="text-[11px] text-white/50">PNR</label>
+              <input name="pnr" value="${escapeHtml(pnrVal)}" placeholder="e.g. Z6O9NO"
+                class="w-full mt-1 bg-[#1C1C22] text-white text-sm uppercase px-2.5 py-2.5 rounded-xl border border-white/10 outline-none" />
             </div>
           </div>
 
@@ -3437,13 +3467,13 @@
             <div>
               <label class="text-[11px] text-white/50">Status</label>
               <select name="status" class="w-full mt-1 bg-[#1C1C22] text-white text-sm px-3 py-2.5 rounded-xl border border-white/10 outline-none">
-                <option value="Active">Active (Upcoming)</option>
-                <option value="Finished">Finished (Past Log)</option>
+                <option value="Active" ${statusVal === 'Active' ? 'selected' : ''}>Active (Upcoming)</option>
+                <option value="Finished" ${statusVal === 'Finished' ? 'selected' : ''}>Finished (Past Log)</option>
               </select>
             </div>
           </div>
 
-          <button type="submit" class="w-full py-3 rounded-2xl bg-periwinkle font-bold text-sm text-white">Add</button>
+          <button type="submit" class="w-full py-3 rounded-2xl bg-periwinkle font-bold text-sm text-white">${isEdit ? 'Save Changes' : 'Add'}</button>
         </form>
       `);
     }
@@ -3451,6 +3481,7 @@
     function submitManualFlight(e) {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const editId = (e.target.dataset.editId || '').trim();
       const flightNo = fd.get('flightNo').toString().trim().toUpperCase();
       const orig = fd.get('orig').toString().trim().toUpperCase();
       const dest = fd.get('dest').toString().trim().toUpperCase();
@@ -3461,9 +3492,7 @@
       const d = AIRPORTS[dest];
       const dist = (o && d) ? haversineMiles(o.lat, o.lon, d.lat, d.lon) : 1200;
 
-      const newFlight = {
-        id: 'fl-' + Date.now(),
-        tripId: 'trip-' + Date.now(),
+      const updatedFields = {
         tripTitle: `${o?.city || orig} → ${d?.city || dest}`,
         date: fd.get('date'),
         airline,
@@ -3473,24 +3502,37 @@
         dest,
         depTime: (fd.get('depTime') || '').toString().trim() || '10:00 AM',
         arrTime: (fd.get('arrTime') || '').toString().trim() || '1:00 PM',
-        dayOffset: 0,
         status: fd.get('status') || (fd.get('date') > new Date().toISOString().slice(0, 10) ? 'Active' : 'Finished'),
-        statusLabel: 'On time',
         cabinClass: fd.get('cabinClass') || 'Economy',
+        rawCabinClass: fd.get('cabinClass') || 'Economy',
         aircraft: (fd.get('aircraft') || '').toString().trim(),
         seat: (fd.get('seat') || '').toString().trim(),
-        pnr: '',
+        pnr: (fd.get('pnr') || '').toString().trim().toUpperCase(),
         distanceMi: dist,
         durationMin: Math.round((dist / 490) * 60) + 30
       };
 
-      flights.unshift(newFlight);
+      if (editId) {
+        const idx = flights.findIndex(x => x.id === editId);
+        if (idx >= 0) {
+          flights[idx] = { ...flights[idx], ...updatedFields };
+        }
+      } else {
+        flights.unshift({
+          id: 'fl-' + Date.now(),
+          tripId: 'trip-' + Date.now(),
+          dayOffset: 0,
+          statusLabel: 'On time',
+          ...updatedFields
+        });
+      }
+
       saveFlights();
       closeModal();
       updateGlobeRoutes();
       switchTab('flights');
-      setFlightSegment(newFlight.status === 'Active' ? 'active' : 'finished');
-      showToast(`Added ${flightNo} (${orig} → ${dest})`);
+      setFlightSegment(updatedFields.status === 'Active' ? 'active' : 'finished');
+      showToast(`${editId ? 'Updated' : 'Added'} ${flightNo} (${orig} → ${dest})`);
     }
 
     function openImportSyncModal(focusMode = 'file') {
@@ -4214,7 +4256,7 @@
       let cabinClass = 'Economy';
       if (/\b(?:la\s+premi[eè]re|first\s*class)\b/i.test(raw)) cabinClass = 'First Class';
       else if (/\bbusiness\b/i.test(raw)) cabinClass = 'Business';
-      else if (/\bpremium\s*economy\b/i.test(raw)) cabinClass = 'Premium Economy';
+      else if (/\bpremium(?:\s*economy)?\b/i.test(raw)) cabinClass = 'Premium Economy';
 
       const seatMatch = raw.match(/\bseat\b[^A-Z0-9]{0,12}(\d{1,2}[A-Z])\b/i);
       const seat = seatMatch ? seatMatch[1].toUpperCase() : '';
