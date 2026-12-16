@@ -95,7 +95,6 @@ jobs:
 
           AIRLINE_DOMAIN_HINTS = {
               "southwest.com": "WN",
-              "ifly.southwest.com": "WN",
               "united.com": "UA",
               "delta.com": "DL",
               "aa.com": "AA",
@@ -111,7 +110,6 @@ jobs:
               "britishairways.com": "BA",
               "lufthansa.com": "LH",
               "airfrance.com": "AF",
-              "infos-airfrance.com": "AF",
               "klm.com": "KL",
           }
 
@@ -332,10 +330,14 @@ jobs:
               return None
 
           def detect_airline_code(text, airline_codes, sender=""):
-              sender_lower = (sender or "").lower()
-              for domain, code in AIRLINE_DOMAIN_HINTS.items():
-                  if domain in sender_lower:
-                      return code
+              sender_match = re.search(r"@([a-z0-9.-]+)", (sender or "").lower())
+              sender_domain = sender_match.group(1) if sender_match else ""
+              if sender_domain:
+                  for domain, code in AIRLINE_DOMAIN_HINTS.items():
+                      if (sender_domain == domain
+                              or sender_domain.endswith(f".{domain}")
+                              or sender_domain.endswith(f"-{domain}")):
+                          return code
 
               lower_text = re.sub(r"\s+", " ", text.lower())
               for name in sorted(airline_codes.keys(), key=len, reverse=True):
