@@ -1537,6 +1537,7 @@
           displayName: data.displayName || username,
           autoSync: true
         });
+        renderProfileOverview();
         await pullFlightsFromGist(true);
         closeModal();
         showToast(`Signed in as ${data.displayName || username}`);
@@ -2426,9 +2427,10 @@
 
     function getAvatarAssets() {
       const auth = getGistConfig();
-      const user = (auth.user || '').toLowerCase();
+      const user = (auth.username || auth.user || '').toLowerCase();
+      const disp = (auth.displayName || '').toLowerCase();
       const name = (getProfileConfig().name || '').toLowerCase();
-      const isBrittany = user === 'bbschwarz17' || user === 'brittany' || name.includes('brittany');
+      const isBrittany = user === 'bbschwarz17' || user === 'brittany' || disp.includes('brittany') || name.includes('brittany');
       return isBrittany
         ? { small: 'icon-brittany-192.png', large: 'icon-brittany-512.png' }
         : { small: 'icon-192.png', large: 'icon-512.png' };
