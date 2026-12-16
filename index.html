@@ -4047,6 +4047,38 @@
       return null;
     }
 
+    function upsertFlightRecord(incoming) {
+      const normFn = (fn) => (fn || '').replace(/\s+/g, '').replace(/^([A-Z]{2})0+(\d+)$/, '$1$2').toUpperCase();
+      const targetFn = normFn(incoming.flightNo);
+      const targetDate = (incoming.date || '').trim();
+      const idx = flights.findIndex(f => normFn(f.flightNo) === targetFn && (f.date || '').trim() === targetDate);
+
+      if (idx >= 0) {
+        const cur = flights[idx];
+        const curCabin = normalizeCabinClass(cur.cabinClass);
+        const newCabin = normalizeCabinClass(incoming.cabinClass);
+        flights[idx] = {
+          ...cur,
+          orig: cur.orig || incoming.orig,
+          dest: cur.dest || incoming.dest,
+          airline: cur.airline || incoming.airline,
+          airlineName: (cur.airlineName && cur.airlineName.length > 2) ? cur.airlineName : (incoming.airlineName || cur.airlineName),
+          depTime: cur.depTime || incoming.depTime,
+          arrTime: cur.arrTime || incoming.arrTime,
+          aircraft: cur.aircraft || incoming.aircraft,
+          seat: incoming.seat || cur.seat || '',
+          seatType: incoming.seatType || cur.seatType || '',
+          pnr: incoming.pnr || cur.pnr || '',
+          cabinClass: (curCabin === 'Economy' && newCabin && newCabin !== 'Economy') ? newCabin : (cur.cabinClass || incoming.cabinClass),
+          rawCabinClass: (curCabin === 'Economy' && newCabin && newCabin !== 'Economy') ? newCabin : (cur.rawCabinClass || cur.cabinClass || incoming.cabinClass)
+        };
+        return { merged: true, flight: flights[idx] };
+      }
+
+      flights.unshift(incoming);
+      return { merged: false, flight: incoming };
+    }
+
     async function handleScreenshotOcrUpload(e) {
       const file = e.target.files?.[0];
       const statusEl = document.getElementById('screenshot-ocr-status');
@@ -4096,7 +4128,7 @@
             } catch (_) {}
           }
           const est = estimateRouteTimes(bcbp.orig, bcbp.dest, aircraft);
-          flights.unshift({
+          const { merged } = upsertFlightRecord({
             id: 'scan-' + Date.now(),
             tripId: 'trip-scan-' + Date.now(),
             tripTitle: `${o?.city || bcbp.orig} → ${d?.city || bcbp.dest}`,
@@ -4123,7 +4155,7 @@
           updateGlobeRoutes();
           closeModal();
           switchTab('flights');
-          showToast(`Quick Scanned ${bcbp.flightNo} (${bcbp.orig} → ${bcbp.dest})`);
+          showToast(`${merged ? 'Updated' : 'Quick Scanned'} ${bcbp.flightNo} (${bcbp.orig} → ${bcbp.dest})`);
           return;
         }
 
@@ -4439,7 +4471,7 @@
       const seatTypeMatch = raw.match(/\b\d{1,2}[A-Z]\s*,?\s*(Aisle|Window|Middle)\b/i);
       const seatType = seatTypeMatch ? (seatTypeMatch[1][0].toUpperCase() + seatTypeMatch[1].slice(1).toLowerCase()) : '';
 
-      flights.unshift({
+      const { merged } = upsertFlightRecord({
         id: 'em-' + Date.now(),
         tripId: 'trip-em-' + Date.now(),
         tripTitle: `${o?.city || orig} → ${d?.city || dest}`,
@@ -4466,7 +4498,7 @@
       updateGlobeRoutes();
       closeModal();
       switchTab('flights');
-      showToast(`Logged ${fn} (${orig} → ${dest} · ${depTime})`);
+      showToast(`${merged ? 'Updated' : 'Logged'} ${fn} (${orig} → ${dest} · ${depTime})`);
     }
 
     function openPassportModal() {
