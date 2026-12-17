@@ -1677,6 +1677,17 @@
       return `${formatted} · ${count} flight${count > 1 ? 's' : ''}`;
     }
 
+    function formatDisplayDateRange(startDate, endDate, count) {
+      if (!endDate || endDate === startDate) return formatDisplayDate(startDate, count);
+      const d1 = new Date(startDate + 'T12:00:00');
+      const d2 = new Date(endDate + 'T12:00:00');
+      if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return `${startDate} – ${endDate} · ${count} flight${count > 1 ? 's' : ''}`;
+      const sameYear = d1.getFullYear() === d2.getFullYear();
+      const s1 = d1.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+      const s2 = d2.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      return `${s1} – ${s2} · ${count} flight${count > 1 ? 's' : ''}`;
+    }
+
     function getAirlineHue(clean) {
       let hash = 0;
       for (let i = 0; i < clean.length; i++) hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
@@ -2269,16 +2280,81 @@
         return;
       }
 
-      const groups = [];
-      const groupIndexMap = new Map();
-      pool.forEach(f => {
-        const key = f.tripId || f.id;
-        if (!groupIndexMap.has(key)) {
-          groupIndexMap.set(key, groups.length);
-          groups.push({ tripId: key, title: f.tripTitle || `${(AIRPORTS[f.orig]?.city || f.orig)} → ${(AIRPORTS[f.dest]?.city || f.dest)}`, date: f.date, legs: [] });
+      function parseClockMinutes(tStr) {
+        const s = (tStr || '').trim();
+        const ampm = s.match(/^(\d{1,2}):(\d{2})\s*([AP]M)$/i);
+        if (ampm) {
+          let h = parseInt(ampm[1], 10) % 12;
+          if (ampm[3].toUpperCase() === 'PM') h += 12;
+          return h * 60 + parseInt(ampm[2], 10);
         }
-        groups[groupIndexMap.get(key)].legs.push(f);
+        const m24 = s.match(/^(\d{1,2}):(\d{2})/);
+        if (m24) return parseInt(m24[1], 10) * 60 + parseInt(m24[2], 10);
+        return 12 * 60;
+      }
+
+      function getLegWindowMs(f) {
+        const base = Date.parse((f.date || '2000-01-01') + 'T00:00:00Z') || 0;
+        const depMin = parseClockMinutes(f.depTime);
+        const arrMin = parseClockMinutes(f.arrTime);
+        const depMs = base + depMin * 60000;
+        let arrMs = base + arrMin * 60000 + (Number(f.dayOffset || 0) * 86400000);
+        if (arrMs <= depMs) arrMs += 86400000;
+        return { depMs, arrMs };
+      }
+
+      const chrono = [...pool].sort((a, b) => getLegWindowMs(a).depMs - getLegWindowMs(b).depMs);
+      const groups = [];
+      for (const f of chrono) {
+        const prevGroup = groups[groups.length - 1];
+        const prevLeg = prevGroup ? prevGroup.legs[prevGroup.legs.length - 1] : null;
+        let isLayover = false;
+        let layoverGapMs = 0;
+
+        if (prevLeg && prevLeg.dest && f.orig === prevLeg.dest && prevLeg.orig !== f.dest) {
+          const prevWin = getLegWindowMs(prevLeg);
+          const curWin = getLegWindowMs(f);
+          layoverGapMs = curWin.depMs - prevWin.arrMs;
+          if (layoverGapMs >= -30 * 60000 && layoverGapMs <= 24 * 3600000) {
+            isLayover = true;
+          }
+        }
+
+        if (isLayover && prevGroup) {
+          if (!prevLeg.layoverText) {
+            const layCity = AIRPORTS[prevLeg.dest]?.city || prevLeg.dest;
+            const totalMin = Math.max(0, Math.round(layoverGapMs / 60000));
+            const h = Math.floor(totalMin / 60);
+            const m = totalMin % 60;
+            prevLeg._computedLayoverText = totalMin > 0
+              ? `Layover in ${layCity} (${prevLeg.dest}) · ${h}h ${m}m`
+              : `Layover in ${layCity} (${prevLeg.dest})`;
+          }
+          prevGroup.legs.push(f);
+          if (f.date && (!prevGroup.endDate || f.date > prevGroup.endDate)) {
+            prevGroup.endDate = f.date;
+          }
+        } else {
+          groups.push({
+            tripId: f.tripId || f.id,
+            date: f.date,
+            endDate: f.date,
+            legs: [f]
+          });
+        }
+      }
+
+      groups.forEach(g => {
+        const first = g.legs[0];
+        const last = g.legs[g.legs.length - 1];
+        const origCity = AIRPORTS[first.orig]?.city || first.orig;
+        const destCity = AIRPORTS[last.dest]?.city || last.dest;
+        g.title = `${origCity} → ${destCity}`;
       });
+
+      if (flightSegment !== 'active') {
+        groups.reverse();
+      }
 
       function getCountdownChip(dateStr) {
         if (!dateStr) return '';
@@ -2360,9 +2436,9 @@
               </div>
               ${dayOfTravelChips}
             </div>
-            ${leg.layoverText && idx < g.legs.length - 1 ? `
+            ${(leg.layoverText || leg._computedLayoverText) && idx < g.legs.length - 1 ? `
               <div class="my-3.5 px-3.5 py-2.5 rounded-xl bg-[#242429] flex items-center justify-between text-xs font-medium text-white/75">
-                <span>${leg.layoverText}</span>
+                <span>${escapeHtml(leg.layoverText || leg._computedLayoverText)}</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="text-white/45"><polyline points="9 18 15 12 9 6"></polyline></svg>
               </div>
             ` : (idx < g.legs.length - 1 ? '<div class="my-3.5 border-t border-white/[0.07]"></div>' : '')}
@@ -2372,7 +2448,7 @@
         return `
           <div class="space-y-2.5">
             <div class="flex items-center justify-between gap-2 px-0.5">
-              <div class="text-[15px] font-bold text-white">${formatDisplayDate(g.date, g.legs.length)}</div>
+              <div class="text-[15px] font-bold text-white">${formatDisplayDateRange(g.date, g.endDate, g.legs.length)}</div>
               ${countdownChip}
             </div>
             <div class="rounded-[22px] bg-[#161619] border border-white/[0.06] p-4 shadow-lg">
