@@ -4240,6 +4240,12 @@
           flights[idx] = { ...flights[idx], ...updatedFields };
         }
       } else {
+        const normFn = (flightNo || '').replace(/\s+/g, '').toUpperCase();
+        const exists = flights.some(x => (x.flightNo || '').replace(/\s+/g, '').toUpperCase() === normFn && x.date === updatedFields.date);
+        if (exists) {
+          showToast(`Flight already exists (${flightNo} on ${updatedFields.date})`);
+          return;
+        }
         flights.unshift({
           id: 'fl-' + Date.now(),
           tripId: 'trip-' + Date.now(),
@@ -5417,7 +5423,11 @@
         }
         closeModal();
         renderCollabTab();
-        showToast(action === 'accept' ? 'Added shared flight to your diary!' : 'Shared flight rejected');
+        if (action === 'accept') {
+          showToast(data.duplicate ? 'Flight already exists in your diary' : 'Added shared flight to your diary!');
+        } else {
+          showToast('Shared flight rejected');
+        }
       } catch (err) {
         showToast(err.message || 'Could not update shared flight');
       }
