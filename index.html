@@ -681,44 +681,48 @@
             </div>
           </div>
         </div>
-        <div id="view-collab" class="hidden space-y-4">
-          <div class="flex items-center justify-between pt-1">
-            <div>
-              <h1 class="text-[22px] font-bold tracking-tight text-white">Collaborators</h1>
-              <p id="collab-partner-subtitle" class="text-xs text-white/55">Share flights with your travel partner</p>
+      </div>
+
+      <div id="view-collab" class="hidden flex-1 flex flex-col overflow-y-auto no-scrollbar px-4 pb-28 space-y-4">
+        <div class="flex items-center justify-between pt-1">
+          <div>
+            <h1 class="text-[22px] font-bold tracking-tight text-white">Collaborators</h1>
+            <p id="collab-partner-subtitle" class="text-xs text-white/55">Share flights with your travel partner</p>
+          </div>
+          <button type="button" onclick="fetchCollabInbox(false)"
+            class="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/15 text-xs font-semibold text-white transition">
+            ↻ Refresh
+          </button>
+        </div>
+
+        <div id="collab-auth-banner"
+          class="hidden rounded-[20px] bg-[#141417] border border-white/[0.08] p-4 space-y-2.5">
+          <div class="text-sm font-bold text-white">Sign in to use Collaborators</div>
+          <p class="text-xs text-white/55">Sign in once under Cloud Sync so you can send and receive shared flights
+            with Brittany or Dmitriy.</p>
+          <button type="button" onclick="openCloudSyncModal()"
+            class="px-4 py-2 rounded-xl bg-periwinkle text-white text-xs font-bold">Sign In</button>
+        </div>
+
+        <div id="collab-main-body" class="space-y-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between px-0.5">
+              <span class="text-xs font-bold uppercase tracking-wider text-periwinkle">Incoming Shared Flights</span>
+              <span id="collab-inbox-count" class="text-xs font-bold text-white/55">0 pending</span>
             </div>
-            <button type="button" onclick="fetchCollabInbox(false)"
-              class="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/15 text-xs font-semibold text-white transition">
-              ↻ Refresh
-            </button>
+            <div id="collab-inbox-list" class="space-y-2.5"></div>
           </div>
 
-          <div id="collab-auth-banner" class="hidden rounded-[20px] bg-[#141417] border border-white/[0.08] p-4 space-y-2.5">
-            <div class="text-sm font-bold text-white">Sign in to use Collaborators</div>
-            <p class="text-xs text-white/55">Sign in once under Cloud Sync so you can send and receive shared flights with Brittany or Dmitriy.</p>
-            <button type="button" onclick="openCloudSyncModal()"
-              class="px-4 py-2 rounded-xl bg-periwinkle text-white text-xs font-bold">Sign In</button>
-          </div>
-
-          <div id="collab-main-body" class="space-y-4">
-            <div class="space-y-2">
-              <div class="flex items-center justify-between px-0.5">
-                <span class="text-xs font-bold uppercase tracking-wider text-periwinkle">Incoming Shared Flights</span>
-                <span id="collab-inbox-count" class="text-xs font-bold text-white/55">0 pending</span>
-              </div>
-              <div id="collab-inbox-list" class="space-y-2.5"></div>
+          <div class="space-y-2.5 pt-1">
+            <div class="flex items-center justify-between px-0.5">
+              <span id="collab-share-heading" class="text-xs font-bold uppercase tracking-wider text-white/65">Share a
+                Flight</span>
+              <span class="text-[10px] text-white/45">Omits confirmation &amp; seat</span>
             </div>
-
-            <div class="space-y-2.5 pt-1">
-              <div class="flex items-center justify-between px-0.5">
-                <span id="collab-share-heading" class="text-xs font-bold uppercase tracking-wider text-white/65">Share a Flight</span>
-                <span class="text-[10px] text-white/45">Omits confirmation &amp; seat</span>
-              </div>
-              <input id="collab-share-search" type="text" oninput="renderCollabShareList()"
-                placeholder="Search flight #, airport, date..."
-                class="w-full px-3.5 py-2.5 rounded-xl bg-[#16161A] border border-white/10 text-xs text-white placeholder-white/40 focus:outline-none focus:border-periwinkle" />
-              <div id="collab-share-list" class="space-y-2 max-h-72 overflow-y-auto no-scrollbar"></div>
-            </div>
+            <input id="collab-share-search" type="text" oninput="renderCollabShareList()"
+              placeholder="Search flight #, airport, date..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#16161A] border border-white/10 text-xs text-white placeholder-white/40 focus:outline-none focus:border-periwinkle" />
+            <div id="collab-share-list" class="space-y-2 max-h-72 overflow-y-auto no-scrollbar"></div>
           </div>
         </div>
       </div>
@@ -3969,7 +3973,7 @@
           <div class="flex items-center gap-2 pt-1">
             <button type="button" onclick="openEditFlightForm('${f.id}')"
               class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Edit</button>
-            <button type="button" onclick="shareFlightWithPartner('${f.id}')"
+            <button type="button" onclick="openShareFlightModal('${f.id}')"
               class="px-3.5 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-bold transition">Share</button>
             <a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').toLowerCase()}" target="_blank"
               class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">Live Radar</a>
@@ -5295,9 +5299,9 @@
             <div class="text-xs font-bold text-white truncate">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</div>
             <div class="text-[11px] text-white/50 truncate">${escapeHtml(f.date)}${f.cabinClass ? ` · ${escapeHtml(f.cabinClass)}` : ''}${f.aircraft ? ` · ${escapeHtml(f.aircraft)}` : ''}</div>
           </div>
-          <button type="button" onclick="shareFlightWithPartner('${f.id}')"
+          <button type="button" onclick="openShareFlightModal('${f.id}')"
             class="px-3 py-1.5 rounded-lg bg-periwinkle/20 hover:bg-periwinkle/35 border border-periwinkle/35 text-[#A5ABFF] text-[11px] font-bold shrink-0 transition">
-            Share → ${escapeHtml(partner.displayName)}
+            Share →
           </button>
         </div>
       `).join('');
@@ -5364,7 +5368,9 @@
       `);
     }
 
-    async function shareFlightWithPartner(flightId) {
+    let selectedShareRecipient = null;
+
+    function openShareFlightModal(flightId) {
       const cfg = getGistConfig();
       if (!cfg.sessionToken) {
         showToast('Sign in first under Cloud Sync');
@@ -5374,6 +5380,85 @@
       const f = flights.find(x => x.id === flightId);
       if (!f) return;
       const partner = getCollabPartner();
+      selectedShareRecipient = partner.username;
+
+      const collaborators = [
+        { username: 'bbschwarz17', displayName: 'Brittany', avatar: 'icon-brittany-192.png' },
+        { username: 'dschwarz2011', displayName: 'Dmitriy', avatar: 'icon-192.png' }
+      ].filter(c => c.username === partner.username);
+
+      const cb = getCabinClassBadgeStyle(f.cabinClass);
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-white">Share Flight</h2>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+
+          <div class="rounded-2xl bg-[#1A1A20] border border-white/[0.08] p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                ${getAirlineBadge(f.airline)}
+                <span class="text-sm font-bold text-white">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${cb.cls}">${escapeHtml(cb.label)}</span>
+            </div>
+            <div class="text-xs text-white/65">${escapeHtml(f.date)} · ${escapeHtml(f.depTime)} → ${escapeHtml(f.arrTime)}${f.aircraft ? ` · ${escapeHtml(f.aircraft)}` : ''}</div>
+            <div class="text-[11px] text-white/45">Confirmation number &amp; seat number will not be shared.</div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-white/60">Select Collaborator</div>
+            <div class="space-y-2">
+              ${collaborators.map(c => `
+                <button type="button" onclick="selectShareRecipient('${c.username}')" id="share-recip-${c.username}"
+                  class="w-full p-3 rounded-xl bg-periwinkle/15 border border-periwinkle/50 flex items-center justify-between text-left transition">
+                  <div class="flex items-center gap-3">
+                    <img src="${c.avatar}" alt="${escapeHtml(c.displayName)}" class="w-9 h-9 rounded-full object-cover border border-white/20" />
+                    <div>
+                      <div class="text-sm font-bold text-white">${escapeHtml(c.displayName)}</div>
+                      <div class="text-[11px] text-white/50">@${escapeHtml(c.username)}</div>
+                    </div>
+                  </div>
+                  <span class="text-xs font-bold text-periwinkle">✓ Selected</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <button type="button" id="confirm-share-btn" onclick="confirmShareFlight('${f.id}')"
+            class="w-full py-3 rounded-xl bg-periwinkle hover:brightness-110 text-white text-sm font-bold transition">
+            Send Shared Flight to ${escapeHtml(partner.displayName)}
+          </button>
+        </div>
+      `);
+    }
+
+    function selectShareRecipient(username) {
+      selectedShareRecipient = username;
+    }
+
+    async function confirmShareFlight(flightId) {
+      const btn = document.getElementById('confirm-share-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+      }
+      await shareFlightWithPartner(flightId, selectedShareRecipient);
+      closeModal();
+    }
+
+    async function shareFlightWithPartner(flightId, toUsername = null) {
+      const cfg = getGistConfig();
+      if (!cfg.sessionToken) {
+        showToast('Sign in first under Cloud Sync');
+        openCloudSyncModal();
+        return;
+      }
+      const f = flights.find(x => x.id === flightId);
+      if (!f) return;
+      const partner = getCollabPartner();
+      const targetUser = toUsername || partner.username;
 
       try {
         showToast(`Sharing ${f.flightNo} with ${partner.displayName}...`);
@@ -5384,7 +5469,7 @@
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            toUser: partner.username,
+            toUser: targetUser,
             flight: sanitizeFlightForShare(f)
           })
         });
