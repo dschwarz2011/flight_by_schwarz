@@ -316,11 +316,33 @@ export default {
       }
     }
 
-    // 4. Collaborators Inbox
+    // 4. Collaborators Inbox (auto-clears already-in-diary notices after 5 minutes)
     if (url.pathname === "/collaborators/inbox" && request.method === "GET") {
       try {
-        const { sharedInbox } = await readGistJson(gistId, ghHeaders);
-        return new Response(JSON.stringify({ inbox: sharedInbox }), {
+        const { parsed, flights, sharedInbox } = await readGistJson(gistId, ghHeaders);
+        const now = Date.now();
+        const FIVE_MIN_MS = 5 * 60 * 1000;
+        const prunedInbox = sharedInbox.filter(item => {
+          const sf = item.flight || item;
+          const targetFn = normFlightNo(sf.flightNo);
+          const inDiary = flights.some(f => normFlightNo(f.flightNo) === targetFn && f.date === sf.date);
+          if (!inDiary) return true;
+          const sharedMs = item.sharedAt ? Date.parse(item.sharedAt) : 0;
+          return sharedMs && (now - sharedMs) < FIVE_MIN_MS;
+        });
+
+        if (prunedInbox.length !== sharedInbox.length) {
+          const nextContent = {
+            updatedAt: new Date().toISOString(),
+            ...(parsed.gmailLastSyncedEpoch !== undefined ? { gmailLastSyncedEpoch: parsed.gmailLastSyncedEpoch } : {}),
+            ...(prunedInbox.length > 0 ? { sharedInbox: prunedInbox } : {}),
+            count: flights.length,
+            flights,
+          };
+          await writeGistJson(gistId, ghHeaders, nextContent);
+        }
+
+        return new Response(JSON.stringify({ inbox: prunedInbox }), {
           status: 200,
           headers: { ...cors, "Content-Type": "application/json" },
         });
@@ -332,7 +354,7 @@ export default {
       }
     }
 
-    // 5. Share a flight with collaborator (dedupes on flightNo + date)
+    // 5. Share a flight with collaborator (always delivers to recipient inbox; recipient sees duplicate status)
     if (url.pathname === "/collaborators/share" && request.method === "POST") {
       try {
         const body = await request.json().catch(() => ({}));
@@ -359,7 +381,6 @@ export default {
         const { parsed, flights, sharedInbox } = await readGistJson(recipientGistId, ghHeaders);
         const nextInbox = [...sharedInbox];
         let added = 0;
-        let duplicates = 0;
 
         for (const cleanFlight of cleanList) {
           const targetFn = normFlightNo(cleanFlight.flightNo);
@@ -367,12 +388,7 @@ export default {
             const xf = x.flight || x;
             return normFlightNo(xf.flightNo) === targetFn && xf.date === cleanFlight.date;
           });
-          const inDiary = flights.some(
-            f => normFlightNo(f.flightNo) === targetFn && f.date === cleanFlight.date
-          );
-          if (inInbox || inDiary) {
-            duplicates++;
-          } else {
+          if (!inInbox) {
             nextInbox.unshift({
               shareId: `share_${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${added}`,
               fromUser: userKey,
@@ -395,7 +411,7 @@ export default {
           await writeGistJson(recipientGistId, ghHeaders, nextContent);
         }
 
-        return new Response(JSON.stringify({ ok: true, added, duplicates, duplicate: added === 0 && duplicates > 0 }), {
+        return new Response(JSON.stringify({ ok: true, added }), {
           status: 200,
           headers: { ...cors, "Content-Type": "application/json" },
         });
@@ -407,13 +423,13 @@ export default {
       }
     }
 
-    // 6. Accept or Reject a shared flight (dedupes on flightNo + date)
+    // 6. Accept, Reject, or Clear a shared flight
     if (url.pathname === "/collaborators/respond" && request.method === "POST") {
       try {
         const body = await request.json().catch(() => ({}));
         const shareId = String(body.shareId || "");
         const action = String(body.action || "").toLowerCase();
-        if (!shareId || (action !== "accept" && action !== "reject")) {
+        if (!shareId || (action !== "accept" && action !== "reject" && action !== "clear")) {
           return new Response(JSON.stringify({ message: "Invalid shareId or action" }), {
             status: 400,
             headers: { ...cors, "Content-Type": "application/json" },

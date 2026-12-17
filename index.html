@@ -5234,6 +5234,12 @@
       }
     }
 
+    function isSharedFlightInDiary(sf) {
+      const normFn = s => String(s || '').replace(/\s+/g, '').toUpperCase();
+      const targetFn = normFn(sf?.flightNo);
+      return Boolean(targetFn && sf?.date && flights.some(f => normFn(f.flightNo) === targetFn && f.date === sf.date));
+    }
+
     function renderCollabTab() {
       const cfg = getGistConfig();
       const partner = getCollabPartner();
@@ -5265,12 +5271,19 @@
             </div>
           `;
         } else {
+          collabInbox = collabInbox.filter(item => {
+            const sf = item.flight || item;
+            if (!isSharedFlightInDiary(sf)) return true;
+            const sharedMs = item.sharedAt ? Date.parse(item.sharedAt) : 0;
+            return sharedMs && (Date.now() - sharedMs) < 5 * 60 * 1000;
+          });
           inboxEl.innerHTML = collabInbox.map(item => {
             const f = item.flight || item;
             const cb = getCabinClassBadgeStyle(f.cabinClass);
+            const inDiary = isSharedFlightInDiary(f);
             return `
               <div onclick="openCollabFlightModal('${escapeHtml(item.shareId)}')"
-                class="rounded-2xl bg-[#16161A] hover:bg-[#1C1C22] border border-periwinkle/30 p-3.5 space-y-2.5 cursor-pointer transition">
+                class="rounded-2xl bg-[#16161A] hover:bg-[#1C1C22] border ${inDiary ? 'border-amber-400/35' : 'border-periwinkle/30'} p-3.5 space-y-2.5 cursor-pointer transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 min-w-0">
                     ${getAirlineBadge(f.airline)}
@@ -5283,12 +5296,20 @@
                   <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${cb.cls}">${escapeHtml(cb.label)}</span>
                 </div>
                 ${f.aircraft ? `<div class="text-[11px] text-white/55">Aircraft: ${escapeHtml(f.aircraft)}</div>` : ''}
-                <div class="flex items-center gap-2 pt-1">
-                  <button type="button" onclick="event.stopPropagation(); respondToSharedFlight('${escapeHtml(item.shareId)}', 'accept')"
-                    class="flex-1 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-300 text-xs font-bold transition">✓ Accept</button>
-                  <button type="button" onclick="event.stopPropagation(); respondToSharedFlight('${escapeHtml(item.shareId)}', 'reject')"
-                    class="flex-1 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/25 text-red-300 text-xs font-bold transition">✕ Reject</button>
-                </div>
+                ${inDiary ? `
+                  <div class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/30 text-[11px] text-amber-200 font-semibold">
+                    Flight already exists in your diary · auto-clears after 5m
+                  </div>
+                  <button type="button" onclick="event.stopPropagation(); respondToSharedFlight('${escapeHtml(item.shareId)}', 'clear')"
+                    class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/85 text-xs font-bold transition">Clear</button>
+                ` : `
+                  <div class="flex items-center gap-2 pt-1">
+                    <button type="button" onclick="event.stopPropagation(); respondToSharedFlight('${escapeHtml(item.shareId)}', 'accept')"
+                      class="flex-1 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-300 text-xs font-bold transition">✓ Accept</button>
+                    <button type="button" onclick="event.stopPropagation(); respondToSharedFlight('${escapeHtml(item.shareId)}', 'reject')"
+                      class="flex-1 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/25 text-red-300 text-xs font-bold transition">✕ Reject</button>
+                  </div>
+                `}
               </div>
             `;
           }).join('');
@@ -5423,6 +5444,7 @@
       if (!item) return;
       const f = item.flight || item;
       const cb = getCabinClassBadgeStyle(f.cabinClass);
+      const inDiary = isSharedFlightInDiary(f);
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -5433,8 +5455,10 @@
             <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
 
-          <div class="px-3 py-2 rounded-xl bg-periwinkle/15 border border-periwinkle/30 text-xs text-[#B8BEFF]">
-            Shared by <strong>${escapeHtml(item.fromDisplayName || 'Collaborator')}</strong> · Confirmation &amp; seat excluded
+          <div class="px-3 py-2 rounded-xl ${inDiary ? 'bg-amber-500/15 border border-amber-400/30 text-amber-200' : 'bg-periwinkle/15 border border-periwinkle/30 text-[#B8BEFF]'} text-xs">
+            ${inDiary
+              ? `Shared by <strong>${escapeHtml(item.fromDisplayName || 'Collaborator')}</strong> · This flight already exists in your diary`
+              : `Shared by <strong>${escapeHtml(item.fromDisplayName || 'Collaborator')}</strong> · Confirmation &amp; seat excluded`}
           </div>
 
           <div class="rounded-2xl bg-[#1A1A1F] p-4 flex items-center justify-between">
@@ -5465,16 +5489,23 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-2.5 pt-1">
-            <button type="button" onclick="respondToSharedFlight('${escapeHtml(shareId)}', 'reject')"
-              class="flex-1 py-3 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/25 text-red-300 text-xs font-bold transition">
-              ✕ Reject
+          ${inDiary ? `
+            <button type="button" onclick="respondToSharedFlight('${escapeHtml(shareId)}', 'clear')"
+              class="w-full py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">
+              Clear Notice
             </button>
-            <button type="button" onclick="respondToSharedFlight('${escapeHtml(shareId)}', 'accept')"
-              class="flex-1 py-3 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition">
-              ✓ Accept &amp; Add
-            </button>
-          </div>
+          ` : `
+            <div class="flex items-center gap-2.5 pt-1">
+              <button type="button" onclick="respondToSharedFlight('${escapeHtml(shareId)}', 'reject')"
+                class="flex-1 py-3 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/25 text-red-300 text-xs font-bold transition">
+                ✕ Reject
+              </button>
+              <button type="button" onclick="respondToSharedFlight('${escapeHtml(shareId)}', 'accept')"
+                class="flex-1 py-3 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition">
+                ✓ Accept &amp; Add
+              </button>
+            </div>
+          `}
         </div>
       `);
     }
@@ -5611,15 +5642,7 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || `Share failed (${res.status})`);
 
-        if (list.length === 1 && data.duplicate) {
-          showToast(`Flight already exists for ${partner.displayName} (${list[0].flightNo} on ${list[0].date})`);
-        } else if (data.added === 0 && data.duplicates > 0) {
-          showToast(`All ${data.duplicates} flights already exist for ${partner.displayName}`);
-        } else if (data.duplicates > 0) {
-          showToast(`Shared ${data.added} flight(s) with ${partner.displayName} (${data.duplicates} already existed)`);
-        } else {
-          showToast(`Shared ${data.added ?? list.length} flight(s) with ${partner.displayName}`);
-        }
+        showToast(`Shared ${list.length === 1 ? list[0].flightNo : `${list.length} flight(s)`} with ${partner.displayName}`);
       } catch (err) {
         showToast(err.message || 'Could not share flight(s)');
       }
@@ -5661,6 +5684,8 @@
         if (action === 'accept') {
           const isDup = Boolean(data.duplicate || existedLocally);
           showToast(isDup ? `Flight already exists (${sf.flightNo || ''} on ${sf.date || ''})` : 'Added shared flight to your diary!');
+        } else if (action === 'clear') {
+          showToast('Cleared shared flight notice');
         } else {
           showToast('Shared flight rejected');
         }
