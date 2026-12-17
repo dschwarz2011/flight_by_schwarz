@@ -5390,7 +5390,11 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || `Share failed (${res.status})`);
-        showToast(`Shared ${f.flightNo} (${f.orig} → ${f.dest}) with ${partner.displayName}`);
+        if (data.duplicate) {
+          showToast(`Flight already exists for ${partner.displayName} (${f.flightNo} on ${f.date})`);
+        } else {
+          showToast(`Shared ${f.flightNo} (${f.orig} → ${f.dest}) with ${partner.displayName}`);
+        }
       } catch (err) {
         showToast(err.message || 'Could not share flight');
       }
@@ -5399,6 +5403,12 @@
     async function respondToSharedFlight(shareId, action) {
       const cfg = getGistConfig();
       if (!cfg.sessionToken) return;
+      const item = collabInbox.find(x => x.shareId === shareId);
+      const sf = item?.flight || item || {};
+      const normFn = s => String(s || '').replace(/\s+/g, '').toUpperCase();
+      const existedLocally = action === 'accept' && flights.some(
+        f => normFn(f.flightNo) === normFn(sf.flightNo) && f.date === sf.date
+      );
       try {
         const res = await fetch(`${WORKER_BASE_URL}/collaborators/respond`, {
           method: 'POST',
@@ -5424,7 +5434,8 @@
         closeModal();
         renderCollabTab();
         if (action === 'accept') {
-          showToast(data.duplicate ? 'Flight already exists in your diary' : 'Added shared flight to your diary!');
+          const isDup = Boolean(data.duplicate || existedLocally);
+          showToast(isDup ? `Flight already exists (${sf.flightNo || ''} on ${sf.date || ''})` : 'Added shared flight to your diary!');
         } else {
           showToast('Shared flight rejected');
         }
