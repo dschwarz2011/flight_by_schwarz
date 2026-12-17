@@ -77,7 +77,8 @@ function getDisplayNameForUser(userKey) {
 }
 
 function normFlightNo(fn) {
-  return String(fn || "").replace(/\s+/g, "").toUpperCase();
+  const s = String(fn || "").replace(/\s+/g, "").toUpperCase();
+  return s.replace(/^([A-Z0-9]{2})0+(\d+)$/, "$1$2");
 }
 
 function sanitizeSharedFlight(f) {
@@ -322,20 +323,25 @@ export default {
         const { parsed, flights, sharedInbox } = await readGistJson(gistId, ghHeaders);
         const now = Date.now();
         const FIVE_MIN_MS = 5 * 60 * 1000;
-        const prunedInbox = sharedInbox.filter(item => {
-          const sf = item.flight || item;
-          const targetFn = normFlightNo(sf.flightNo);
-          const inDiary = flights.some(f => normFlightNo(f.flightNo) === targetFn && f.date === sf.date);
-          if (!inDiary) return true;
-          const sharedMs = item.sharedAt ? Date.parse(item.sharedAt) : 0;
-          return sharedMs && (now - sharedMs) < FIVE_MIN_MS;
-        });
+        const prunedInbox = sharedInbox
+          .map(item => {
+            const sf = item.flight || item;
+            const targetFn = normFlightNo(sf.flightNo);
+            const inDiary = flights.some(f => normFlightNo(f.flightNo) === targetFn && f.date === sf.date);
+            return { ...item, alreadyInDiary: inDiary };
+          })
+          .filter(item => {
+            if (!item.alreadyInDiary) return true;
+            const sharedMs = item.sharedAt ? Date.parse(item.sharedAt) : 0;
+            return sharedMs && (now - sharedMs) < FIVE_MIN_MS;
+          });
 
         if (prunedInbox.length !== sharedInbox.length) {
+          const toStore = prunedInbox.map(({ alreadyInDiary, ...rest }) => rest);
           const nextContent = {
             updatedAt: new Date().toISOString(),
             ...(parsed.gmailLastSyncedEpoch !== undefined ? { gmailLastSyncedEpoch: parsed.gmailLastSyncedEpoch } : {}),
-            ...(prunedInbox.length > 0 ? { sharedInbox: prunedInbox } : {}),
+            ...(toStore.length > 0 ? { sharedInbox: toStore } : {}),
             count: flights.length,
             flights,
           };
