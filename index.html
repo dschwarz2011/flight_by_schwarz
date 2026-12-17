@@ -2321,6 +2321,7 @@
                   ${getAirlineBadge(leg.airline)}
                   <span class="text-[13px] font-bold text-white tracking-wide">${leg.flightNo}</span>
                   ${leg.cabinClass ? (() => { const cb = getCabinClassBadgeStyle(leg.cabinClass); return `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${cb.cls}">${escapeHtml(cb.label)}</span>`; })() : ''}
+                  ${isBusinessReason(leg) ? `<span title="Work / Business Trip" class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px]">💼</span>` : ''}
                 </div>
                 <div class="flex items-center gap-1.5">
                   <button type="button" onclick="event.stopPropagation(); openEditFlightForm('${leg.id}')" title="Edit Flight"
@@ -3940,6 +3941,19 @@
       if (e.target.id === 'modal-overlay') closeModal();
     });
 
+    function isBusinessReason(f) {
+      return String(f?.reason || '').trim().toLowerCase() === 'business';
+    }
+
+    function toggleFlightReason(id) {
+      const f = flights.find(x => x.id === id);
+      if (!f) return;
+      f.reason = isBusinessReason(f) ? 'Leisure' : 'Business';
+      saveFlights();
+      renderFlightsList();
+      openFlightDetail(id);
+    }
+
     function openFlightDetail(id) {
       const f = flights.find(x => x.id === id);
       if (!f) return;
@@ -3995,6 +4009,17 @@
               <div class="text-white/45">Status</div>
               <div class="font-bold text-emerald-400 mt-0.5">${f.status}</div>
             </div>
+            <label class="col-span-2 rounded-xl bg-[#1A1A1F] p-3 flex items-center justify-between cursor-pointer hover:bg-[#222229] transition">
+              <div class="flex items-center gap-2">
+                <span class="text-sm">${isBusinessReason(f) ? '💼' : '🏖️'}</span>
+                <div>
+                  <div class="text-white/45 text-[11px]">Trip Purpose</div>
+                  <div class="font-bold text-white">${isBusinessReason(f) ? 'Business (Work)' : 'Leisure'}</div>
+                </div>
+              </div>
+              <input type="checkbox" ${isBusinessReason(f) ? 'checked' : ''} onchange="toggleFlightReason('${f.id}')"
+                class="w-4 h-4 accent-periwinkle rounded cursor-pointer" />
+            </label>
           </div>
 
           <div class="flex items-center gap-2 pt-1">
@@ -4226,6 +4251,13 @@
             </div>
           </div>
 
+          <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#1C1C22] border border-white/10 cursor-pointer">
+            <input type="checkbox" name="isWorkTrip" value="1" ${isBusinessReason(preset) ? 'checked' : ''}
+              class="w-4 h-4 accent-periwinkle rounded cursor-pointer" />
+            <span class="text-xs font-semibold text-white">💼 Work / Business Trip</span>
+            <span class="text-[10px] text-white/45 ml-auto">Unchecked = Leisure</span>
+          </label>
+
           <button type="submit" class="w-full py-3 rounded-2xl bg-periwinkle font-bold text-sm text-white">${isEdit ? 'Save Changes' : 'Add'}</button>
         </form>
       `);
@@ -4261,6 +4293,7 @@
         aircraft: (fd.get('aircraft') || '').toString().trim(),
         seat: (fd.get('seat') || '').toString().trim(),
         pnr: (fd.get('pnr') || '').toString().trim().toUpperCase(),
+        reason: fd.get('isWorkTrip') ? 'Business' : 'Leisure',
         distanceMi: dist,
         durationMin: Math.round((dist / 490) * 60) + 30
       };
