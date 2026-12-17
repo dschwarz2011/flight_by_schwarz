@@ -1727,6 +1727,29 @@
         controls.minDistance = 108;
         controls.maxDistance = 500;
         controls.autoRotate = false;
+
+        let lastZoomAlt = 1.95;
+        function applyZoomPointStyle() {
+          if (!globeInstance) return;
+          const alt = globeInstance.pointOfView()?.altitude ?? 1.95;
+          const t = Math.max(0, Math.min(1, (alt - 0.35) / 1.0));
+          const alpha = (0.18 + t * 0.74).toFixed(2);
+          const radius = +(0.08 + t * 0.27).toFixed(3);
+          const pAlt = +(0.002 + t * 0.008).toFixed(4);
+          globeInstance
+            .pointColor(() => `rgba(239, 68, 68, ${alpha})`)
+            .pointRadius(radius)
+            .pointAltitude(pAlt);
+        }
+        applyZoomPointStyle();
+        controls.addEventListener('change', () => {
+          const alt = globeInstance?.pointOfView()?.altitude ?? 1.95;
+          if (Math.abs(alt - lastZoomAlt) >= 0.06) {
+            lastZoomAlt = alt;
+            applyZoomPointStyle();
+          }
+        });
+
         updateGlobeRoutes();
       } catch (err) {
         console.error('Globe initialization fallback:', err);
