@@ -344,8 +344,12 @@ export default {
             headers: { ...cors, "Content-Type": "application/json" },
           });
         }
-        const cleanFlight = sanitizeSharedFlight(body.flight);
-        if (!cleanFlight.flightNo || !cleanFlight.orig || !cleanFlight.dest || !cleanFlight.date) {
+        const rawItems = Array.isArray(body.flights) ? body.flights : (body.flight ? [body.flight] : []);
+        const cleanList = rawItems
+          .map(sanitizeSharedFlight)
+          .filter(cf => cf.flightNo && cf.orig && cf.dest && cf.date);
+
+        if (!cleanList.length) {
           return new Response(JSON.stringify({ message: "Invalid flight payload" }), {
             status: 400,
             headers: { ...cors, "Content-Type": "application/json" },
@@ -353,27 +357,34 @@ export default {
         }
 
         const { parsed, flights, sharedInbox } = await readGistJson(recipientGistId, ghHeaders);
-        const targetFn = normFlightNo(cleanFlight.flightNo);
-        const inInbox = sharedInbox.some(x => {
-          const xf = x.flight || x;
-          return normFlightNo(xf.flightNo) === targetFn && xf.date === cleanFlight.date;
-        });
-        const inDiary = flights.some(
-          f => normFlightNo(f.flightNo) === targetFn && f.date === cleanFlight.date
-        );
-        const isDuplicate = inInbox || inDiary;
+        const nextInbox = [...sharedInbox];
+        let added = 0;
+        let duplicates = 0;
 
-        if (!isDuplicate) {
-          const nextInbox = [
-            {
-              shareId: `share_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        for (const cleanFlight of cleanList) {
+          const targetFn = normFlightNo(cleanFlight.flightNo);
+          const inInbox = nextInbox.some(x => {
+            const xf = x.flight || x;
+            return normFlightNo(xf.flightNo) === targetFn && xf.date === cleanFlight.date;
+          });
+          const inDiary = flights.some(
+            f => normFlightNo(f.flightNo) === targetFn && f.date === cleanFlight.date
+          );
+          if (inInbox || inDiary) {
+            duplicates++;
+          } else {
+            nextInbox.unshift({
+              shareId: `share_${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${added}`,
               fromUser: userKey,
               fromDisplayName: getDisplayNameForUser(userKey),
               sharedAt: new Date().toISOString(),
               flight: cleanFlight,
-            },
-            ...sharedInbox,
-          ];
+            });
+            added++;
+          }
+        }
+
+        if (added > 0) {
           const nextContent = {
             updatedAt: new Date().toISOString(),
             ...(parsed.gmailLastSyncedEpoch !== undefined ? { gmailLastSyncedEpoch: parsed.gmailLastSyncedEpoch } : {}),
@@ -384,7 +395,7 @@ export default {
           await writeGistJson(recipientGistId, ghHeaders, nextContent);
         }
 
-        return new Response(JSON.stringify({ ok: true, duplicate: isDuplicate }), {
+        return new Response(JSON.stringify({ ok: true, added, duplicates, duplicate: added === 0 && duplicates > 0 }), {
           status: 200,
           headers: { ...cors, "Content-Type": "application/json" },
         });

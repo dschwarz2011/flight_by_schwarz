@@ -715,13 +715,40 @@
 
           <div class="space-y-2.5 pt-1">
             <div class="flex items-center justify-between px-0.5">
-              <span id="collab-share-heading" class="text-xs font-bold uppercase tracking-wider text-white/65">Share a
-                Flight</span>
+              <span id="collab-share-heading" class="text-xs font-bold uppercase tracking-wider text-white/65">Share Flights</span>
               <span class="text-[10px] text-white/45">Omits confirmation &amp; seat</span>
             </div>
+
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" onclick="setCollabShareStatus('ALL')" id="collab-filter-all"
+                class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-periwinkle text-white transition">All</button>
+              <button type="button" onclick="setCollabShareStatus('ACTIVE')" id="collab-filter-active"
+                class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#16161A] text-white/65 border border-white/10 transition">Upcoming</button>
+              <button type="button" onclick="setCollabShareStatus('FINISHED')" id="collab-filter-finished"
+                class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#16161A] text-white/65 border border-white/10 transition">Finished</button>
+              <select id="collab-share-year" onchange="renderCollabShareList()"
+                class="ml-auto px-2.5 py-1 rounded-full bg-[#16161A] border border-white/10 text-[11px] font-semibold text-white/85 focus:outline-none">
+                <option value="ALL">All Years</option>
+              </select>
+            </div>
+
             <input id="collab-share-search" type="text" oninput="renderCollabShareList()"
-              placeholder="Search flight #, airport, date..."
+              placeholder="Search flight #, airport, airline, date..."
               class="w-full px-3.5 py-2.5 rounded-xl bg-[#16161A] border border-white/10 text-xs text-white placeholder-white/40 focus:outline-none focus:border-periwinkle" />
+
+            <div class="flex items-center justify-between gap-2 px-0.5">
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="selectAllCollabFiltered()"
+                  class="text-[11px] font-bold text-periwinkle hover:text-white transition">Select All Filtered</button>
+                <button type="button" onclick="clearCollabSelection()" id="collab-clear-sel-btn"
+                  class="hidden text-[11px] font-semibold text-white/50 hover:text-white transition">Clear</button>
+              </div>
+              <button type="button" onclick="openBulkShareModal()" id="collab-bulk-share-btn"
+                class="hidden px-3 py-1.5 rounded-lg bg-periwinkle hover:brightness-110 text-white text-[11px] font-bold transition">
+                Share Selected (0)
+              </button>
+            </div>
+
             <div id="collab-share-list" class="space-y-2 max-h-72 overflow-y-auto no-scrollbar"></div>
           </div>
         </div>
@@ -5271,11 +5298,25 @@
       renderCollabShareList();
     }
 
-    function renderCollabShareList() {
-      const listEl = document.getElementById('collab-share-list');
-      if (!listEl) return;
+    let collabShareStatus = 'ALL';
+    const collabSelectedIds = new Set();
+
+    function setCollabShareStatus(status) {
+      collabShareStatus = status;
+      const map = { ALL: 'collab-filter-all', ACTIVE: 'collab-filter-active', FINISHED: 'collab-filter-finished' };
+      Object.entries(map).forEach(([k, id]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.className = k === status
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-periwinkle text-white transition'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#16161A] text-white/65 border border-white/10 transition';
+      });
+      renderCollabShareList();
+    }
+
+    function getCollabFilteredFlights() {
       const q = (document.getElementById('collab-share-search')?.value || '').trim().toLowerCase();
-      const partner = getCollabPartner();
+      const yr = document.getElementById('collab-share-year')?.value || 'ALL';
 
       const sorted = [...flights].sort((a, b) => {
         if (a.status === 'Active' && b.status !== 'Active') return -1;
@@ -5283,28 +5324,98 @@
         return (b.date || '').localeCompare(a.date || '');
       });
 
-      const matches = sorted.filter(f => {
-        if (!q) return true;
-        return `${f.flightNo} ${f.orig} ${f.dest} ${f.date} ${f.airlineName || ''} ${f.aircraft || ''}`.toLowerCase().includes(q);
-      }).slice(0, 25);
+      return sorted.filter(f => {
+        if (collabShareStatus === 'ACTIVE' && f.status !== 'Active') return false;
+        if (collabShareStatus === 'FINISHED' && f.status === 'Active') return false;
+        if (yr !== 'ALL' && getFlightYear(f) !== yr) return false;
+        if (q && !`${f.flightNo} ${f.orig} ${f.dest} ${f.date} ${f.airlineName || ''} ${f.aircraft || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function updateCollabBulkBar() {
+      const cnt = collabSelectedIds.size;
+      const bulkBtn = document.getElementById('collab-bulk-share-btn');
+      const clearBtn = document.getElementById('collab-clear-sel-btn');
+      if (bulkBtn) {
+        bulkBtn.classList.toggle('hidden', cnt === 0);
+        bulkBtn.textContent = `Share Selected (${cnt})`;
+      }
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', cnt === 0);
+      }
+    }
+
+    function toggleCollabSelect(flightId) {
+      if (collabSelectedIds.has(flightId)) collabSelectedIds.delete(flightId);
+      else collabSelectedIds.add(flightId);
+      updateCollabBulkBar();
+      renderCollabShareList();
+    }
+
+    function selectAllCollabFiltered() {
+      const matches = getCollabFilteredFlights();
+      matches.forEach(f => collabSelectedIds.add(f.id));
+      updateCollabBulkBar();
+      renderCollabShareList();
+    }
+
+    function clearCollabSelection() {
+      collabSelectedIds.clear();
+      updateCollabBulkBar();
+      renderCollabShareList();
+    }
+
+    function openBulkShareModal() {
+      const ids = Array.from(collabSelectedIds);
+      if (!ids.length) {
+        showToast('Select at least one flight');
+        return;
+      }
+      openShareFlightModal(ids);
+    }
+
+    function renderCollabShareList() {
+      const listEl = document.getElementById('collab-share-list');
+      if (!listEl) return;
+
+      const yearSel = document.getElementById('collab-share-year');
+      if (yearSel) {
+        const prevYr = yearSel.value || 'ALL';
+        const years = Array.from(new Set(flights.map(getFlightYear))).sort((a, b) => b.localeCompare(a));
+        yearSel.innerHTML = `<option value="ALL">All Years</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
+        yearSel.value = years.includes(prevYr) ? prevYr : 'ALL';
+      }
+
+      const matches = getCollabFilteredFlights().slice(0, 60);
+      updateCollabBulkBar();
 
       if (!matches.length) {
         listEl.innerHTML = `<div class="text-xs text-white/45 py-3 text-center">No matching flights in your diary.</div>`;
         return;
       }
 
-      listEl.innerHTML = matches.map(f => `
-        <div class="rounded-xl bg-[#141418] border border-white/[0.06] p-3 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-xs font-bold text-white truncate">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</div>
-            <div class="text-[11px] text-white/50 truncate">${escapeHtml(f.date)}${f.cabinClass ? ` · ${escapeHtml(f.cabinClass)}` : ''}${f.aircraft ? ` · ${escapeHtml(f.aircraft)}` : ''}</div>
+      listEl.innerHTML = matches.map(f => {
+        const checked = collabSelectedIds.has(f.id);
+        return `
+          <div onclick="toggleCollabSelect('${f.id}')"
+            class="rounded-xl ${checked ? 'bg-periwinkle/15 border-periwinkle/50' : 'bg-[#141418] border-white/[0.06]'} border p-3 flex items-center justify-between gap-2.5 cursor-pointer transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-4 h-4 rounded border ${checked ? 'bg-periwinkle border-periwinkle text-white' : 'border-white/30 bg-transparent'} flex items-center justify-center text-[10px] font-bold shrink-0">
+                ${checked ? '✓' : ''}
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</div>
+                <div class="text-[11px] text-white/50 truncate">${escapeHtml(f.date)}${f.cabinClass ? ` · ${escapeHtml(f.cabinClass)}` : ''}${f.aircraft ? ` · ${escapeHtml(f.aircraft)}` : ''}</div>
+              </div>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); openShareFlightModal('${f.id}')"
+              class="px-2.5 py-1.5 rounded-lg bg-periwinkle/20 hover:bg-periwinkle/35 border border-periwinkle/35 text-[#A5ABFF] text-[11px] font-bold shrink-0 transition">
+              Share →
+            </button>
           </div>
-          <button type="button" onclick="openShareFlightModal('${f.id}')"
-            class="px-3 py-1.5 rounded-lg bg-periwinkle/20 hover:bg-periwinkle/35 border border-periwinkle/35 text-[#A5ABFF] text-[11px] font-bold shrink-0 transition">
-            Share →
-          </button>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function openCollabFlightModal(shareId) {
@@ -5369,16 +5480,20 @@
     }
 
     let selectedShareRecipient = null;
+    let pendingShareFlightIds = [];
 
-    function openShareFlightModal(flightId) {
+    function openShareFlightModal(flightIdOrIds) {
       const cfg = getGistConfig();
       if (!cfg.sessionToken) {
         showToast('Sign in first under Cloud Sync');
         openCloudSyncModal();
         return;
       }
-      const f = flights.find(x => x.id === flightId);
-      if (!f) return;
+      const idList = Array.isArray(flightIdOrIds) ? flightIdOrIds : [flightIdOrIds];
+      const selectedFlights = flights.filter(x => idList.includes(x.id));
+      if (!selectedFlights.length) return;
+
+      pendingShareFlightIds = selectedFlights.map(x => x.id);
       const partner = getCollabPartner();
       selectedShareRecipient = partner.username;
 
@@ -5387,25 +5502,42 @@
         { username: 'dschwarz2011', displayName: 'Dmitriy', avatar: 'icon-192.png' }
       ].filter(c => c.username === partner.username);
 
-      const cb = getCabinClassBadgeStyle(f.cabinClass);
+      const summaryHtml = selectedFlights.length === 1
+        ? (() => {
+            const f = selectedFlights[0];
+            const cb = getCabinClassBadgeStyle(f.cabinClass);
+            return `
+              <div class="rounded-2xl bg-[#1A1A20] border border-white/[0.08] p-3.5 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    ${getAirlineBadge(f.airline)}
+                    <span class="text-sm font-bold text-white">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${cb.cls}">${escapeHtml(cb.label)}</span>
+                </div>
+                <div class="text-xs text-white/65">${escapeHtml(f.date)} · ${escapeHtml(f.depTime)} → ${escapeHtml(f.arrTime)}${f.aircraft ? ` · ${escapeHtml(f.aircraft)}` : ''}</div>
+                <div class="text-[11px] text-white/45">Confirmation number &amp; seat number will not be shared.</div>
+              </div>
+            `;
+          })()
+        : `
+          <div class="rounded-2xl bg-[#1A1A20] border border-white/[0.08] p-3.5 space-y-2">
+            <div class="text-sm font-bold text-white">${selectedFlights.length} flights selected</div>
+            <div class="max-h-28 overflow-y-auto no-scrollbar space-y-1 text-xs text-white/70">
+              ${selectedFlights.map(f => `<div>• ${escapeHtml(f.flightNo)} (${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}) · ${escapeHtml(f.date)}</div>`).join('')}
+            </div>
+            <div class="text-[11px] text-white/45">Confirmation numbers &amp; seat numbers will not be shared.</div>
+          </div>
+        `;
+
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
-            <h2 class="text-lg font-bold text-white">Share Flight</h2>
+            <h2 class="text-lg font-bold text-white">${selectedFlights.length === 1 ? 'Share Flight' : `Share ${selectedFlights.length} Flights`}</h2>
             <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
 
-          <div class="rounded-2xl bg-[#1A1A20] border border-white/[0.08] p-3.5 space-y-2">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                ${getAirlineBadge(f.airline)}
-                <span class="text-sm font-bold text-white">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</span>
-              </div>
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${cb.cls}">${escapeHtml(cb.label)}</span>
-            </div>
-            <div class="text-xs text-white/65">${escapeHtml(f.date)} · ${escapeHtml(f.depTime)} → ${escapeHtml(f.arrTime)}${f.aircraft ? ` · ${escapeHtml(f.aircraft)}` : ''}</div>
-            <div class="text-[11px] text-white/45">Confirmation number &amp; seat number will not be shared.</div>
-          </div>
+          ${summaryHtml}
 
           <div class="space-y-2">
             <div class="text-xs font-bold uppercase tracking-wider text-white/60">Select Collaborator</div>
@@ -5426,9 +5558,9 @@
             </div>
           </div>
 
-          <button type="button" id="confirm-share-btn" onclick="confirmShareFlight('${f.id}')"
+          <button type="button" id="confirm-share-btn" onclick="confirmShareFlights()"
             class="w-full py-3 rounded-xl bg-periwinkle hover:brightness-110 text-white text-sm font-bold transition">
-            Send Shared Flight to ${escapeHtml(partner.displayName)}
+            Send ${selectedFlights.length === 1 ? 'Shared Flight' : `${selectedFlights.length} Flights`} to ${escapeHtml(partner.displayName)}
           </button>
         </div>
       `);
@@ -5438,30 +5570,33 @@
       selectedShareRecipient = username;
     }
 
-    async function confirmShareFlight(flightId) {
+    async function confirmShareFlights() {
       const btn = document.getElementById('confirm-share-btn');
       if (btn) {
         btn.disabled = true;
         btn.textContent = 'Sending...';
       }
-      await shareFlightWithPartner(flightId, selectedShareRecipient);
+      await shareFlightsWithPartner(pendingShareFlightIds, selectedShareRecipient);
+      collabSelectedIds.clear();
+      updateCollabBulkBar();
+      renderCollabShareList();
       closeModal();
     }
 
-    async function shareFlightWithPartner(flightId, toUsername = null) {
+    async function shareFlightsWithPartner(flightIds, toUsername = null) {
       const cfg = getGistConfig();
       if (!cfg.sessionToken) {
         showToast('Sign in first under Cloud Sync');
         openCloudSyncModal();
         return;
       }
-      const f = flights.find(x => x.id === flightId);
-      if (!f) return;
+      const list = flights.filter(x => flightIds.includes(x.id));
+      if (!list.length) return;
       const partner = getCollabPartner();
       const targetUser = toUsername || partner.username;
 
       try {
-        showToast(`Sharing ${f.flightNo} with ${partner.displayName}...`);
+        showToast(`Sharing ${list.length === 1 ? list[0].flightNo : `${list.length} flights`} with ${partner.displayName}...`);
         const res = await fetch(`${WORKER_BASE_URL}/collaborators/share`, {
           method: 'POST',
           headers: {
@@ -5470,18 +5605,23 @@
           },
           body: JSON.stringify({
             toUser: targetUser,
-            flight: sanitizeFlightForShare(f)
+            flights: list.map(sanitizeFlightForShare)
           })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || `Share failed (${res.status})`);
-        if (data.duplicate) {
-          showToast(`Flight already exists for ${partner.displayName} (${f.flightNo} on ${f.date})`);
+
+        if (list.length === 1 && data.duplicate) {
+          showToast(`Flight already exists for ${partner.displayName} (${list[0].flightNo} on ${list[0].date})`);
+        } else if (data.added === 0 && data.duplicates > 0) {
+          showToast(`All ${data.duplicates} flights already exist for ${partner.displayName}`);
+        } else if (data.duplicates > 0) {
+          showToast(`Shared ${data.added} flight(s) with ${partner.displayName} (${data.duplicates} already existed)`);
         } else {
-          showToast(`Shared ${f.flightNo} (${f.orig} → ${f.dest}) with ${partner.displayName}`);
+          showToast(`Shared ${data.added ?? list.length} flight(s) with ${partner.displayName}`);
         }
       } catch (err) {
-        showToast(err.message || 'Could not share flight');
+        showToast(err.message || 'Could not share flight(s)');
       }
     }
 
