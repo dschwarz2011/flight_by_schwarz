@@ -681,6 +681,46 @@
             </div>
           </div>
         </div>
+        <div id="view-collab" class="hidden space-y-4">
+          <div class="flex items-center justify-between pt-1">
+            <div>
+              <h1 class="text-[22px] font-bold tracking-tight text-white">Collaborators</h1>
+              <p id="collab-partner-subtitle" class="text-xs text-white/55">Share flights with your travel partner</p>
+            </div>
+            <button type="button" onclick="fetchCollabInbox(false)"
+              class="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/15 text-xs font-semibold text-white transition">
+              ↻ Refresh
+            </button>
+          </div>
+
+          <div id="collab-auth-banner" class="hidden rounded-[20px] bg-[#141417] border border-white/[0.08] p-4 space-y-2.5">
+            <div class="text-sm font-bold text-white">Sign in to use Collaborators</div>
+            <p class="text-xs text-white/55">Sign in once under Cloud Sync so you can send and receive shared flights with Brittany or Dmitriy.</p>
+            <button type="button" onclick="openCloudSyncModal()"
+              class="px-4 py-2 rounded-xl bg-periwinkle text-white text-xs font-bold">Sign In</button>
+          </div>
+
+          <div id="collab-main-body" class="space-y-4">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between px-0.5">
+                <span class="text-xs font-bold uppercase tracking-wider text-periwinkle">Incoming Shared Flights</span>
+                <span id="collab-inbox-count" class="text-xs font-bold text-white/55">0 pending</span>
+              </div>
+              <div id="collab-inbox-list" class="space-y-2.5"></div>
+            </div>
+
+            <div class="space-y-2.5 pt-1">
+              <div class="flex items-center justify-between px-0.5">
+                <span id="collab-share-heading" class="text-xs font-bold uppercase tracking-wider text-white/65">Share a Flight</span>
+                <span class="text-[10px] text-white/45">Omits confirmation &amp; seat</span>
+              </div>
+              <input id="collab-share-search" type="text" oninput="renderCollabShareList()"
+                placeholder="Search flight #, airport, date..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#16161A] border border-white/10 text-xs text-white placeholder-white/40 focus:outline-none focus:border-periwinkle" />
+              <div id="collab-share-list" class="space-y-2 max-h-72 overflow-y-auto no-scrollbar"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -701,6 +741,18 @@
             <path d="M7 10h10l1-3H6l1 3z"></path>
             <line x1="12" y1="3" x2="12" y2="7"></line>
           </svg>
+        </button>
+
+        <button id="dock-collab" onclick="switchTab('collab')" class="dock-item relative" title="Collaborators">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span id="collab-inbox-badge"
+            class="hidden absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-[10px] font-extrabold text-white flex items-center justify-center">0</span>
         </button>
 
         <button id="dock-profile" onclick="switchTab('profile')" class="dock-item" title="Profile & Flight Stats">
@@ -1542,6 +1594,7 @@
         });
         renderProfileOverview();
         await pullFlightsFromGist(true);
+        await fetchCollabInbox(true);
         closeModal();
         showToast(`Signed in as ${data.displayName || username}`);
       } catch (err) {
@@ -1914,14 +1967,20 @@
       currentTab = tab;
       if (sheet.classList.contains('collapsed')) setSheetMode('default');
 
-      ['flights', 'airport', 'profile', 'add'].forEach(t => {
+      ['flights', 'airport', 'collab', 'profile', 'add'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
       });
 
       document.getElementById('dock-flights').classList.toggle('active', tab === 'flights');
       document.getElementById('dock-airport').classList.toggle('active', tab === 'airport');
+      document.getElementById('dock-collab').classList.toggle('active', tab === 'collab');
 
       const profileBadge = document.getElementById('dock-profile-badge');
+      if (tab === 'collab') {
+        setSheetMode('expanded');
+        renderCollabTab();
+        fetchCollabInbox(true);
+      }
       if (tab === 'profile') {
         profileBadge.className = 'w-8 h-8 rounded-full flex items-center justify-center overflow-hidden shadow ring-2 ring-periwinkle scale-105 transition';
       } else {
@@ -1934,6 +1993,11 @@
         if (!window._nearbyLocationAttempted) {
           detectNearbyAirports(false);
         }
+      }
+      if (tab === 'collab') {
+        setSheetMode('expanded');
+        renderCollabTab();
+        fetchCollabInbox(true);
       }
       if (tab === 'profile') {
         closeFlightStats();
@@ -3904,11 +3968,13 @@
 
           <div class="flex items-center gap-2 pt-1">
             <button type="button" onclick="openEditFlightForm('${f.id}')"
-              class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Edit</button>
+              class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Edit</button>
+            <button type="button" onclick="shareFlightWithPartner('${f.id}')"
+              class="px-3.5 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-bold transition">Share</button>
             <a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').toLowerCase()}" target="_blank"
-              class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">Live Radar (FR24)</a>
+              class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">Live Radar</a>
             <button onclick="deleteFlight('${f.id}')"
-              class="px-4 py-2.5 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold">Delete</button>
+              class="px-3.5 py-2.5 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold">Delete</button>
           </div>
         </div>
       `);
@@ -5065,6 +5131,298 @@
       showToast('Downloaded flight-by-schwarz-backup.json');
     }
 
+    let collabInbox = [];
+
+    function getCollabPartner() {
+      const cfg = getGistConfig();
+      const user = (cfg.username || cfg.user || '').toLowerCase();
+      const isBrittany = user === 'bbschwarz17' || user === 'brittany';
+      return isBrittany
+        ? { username: 'dschwarz2011', displayName: 'Dmitriy' }
+        : { username: 'bbschwarz17', displayName: 'Brittany' };
+    }
+
+    function sanitizeFlightForShare(f) {
+      return {
+        flightNo: f.flightNo || '',
+        airline: f.airline || '',
+        airlineName: f.airlineName || f.airline || '',
+        orig: f.orig || '',
+        dest: f.dest || '',
+        date: f.date || '',
+        depTime: f.depTime || '09:00',
+        arrTime: f.arrTime || '11:30',
+        dayOffset: f.dayOffset || 0,
+        distanceMi: f.distanceMi || 0,
+        durationMin: f.durationMin || 0,
+        cabinClass: f.cabinClass || 'Economy',
+        aircraft: f.aircraft || '',
+        registration: f.registration || '',
+        status: f.status || 'Active',
+        statusLabel: f.statusLabel || 'Scheduled'
+      };
+    }
+
+    function updateCollabBadge() {
+      const badge = document.getElementById('collab-inbox-badge');
+      if (!badge) return;
+      if (collabInbox.length > 0) {
+        badge.textContent = collabInbox.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    async function fetchCollabInbox(quiet = false) {
+      const cfg = getGistConfig();
+      if (!cfg.sessionToken) {
+        collabInbox = [];
+        updateCollabBadge();
+        if (currentTab === 'collab') renderCollabTab();
+        return;
+      }
+      try {
+        const res = await fetch(`${WORKER_BASE_URL}/collaborators/inbox`, {
+          headers: { 'Authorization': `Bearer ${cfg.sessionToken}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || `Inbox error ${res.status}`);
+        collabInbox = Array.isArray(data.inbox) ? data.inbox : [];
+        updateCollabBadge();
+        if (currentTab === 'collab') renderCollabTab();
+        if (!quiet) showToast(`Inbox refreshed (${collabInbox.length} pending)`);
+      } catch (err) {
+        if (!quiet) showToast(err.message || 'Could not load collaborator inbox');
+      }
+    }
+
+    function renderCollabTab() {
+      const cfg = getGistConfig();
+      const partner = getCollabPartner();
+      const subtitle = document.getElementById('collab-partner-subtitle');
+      const authBanner = document.getElementById('collab-auth-banner');
+      const mainBody = document.getElementById('collab-main-body');
+      const shareHeading = document.getElementById('collab-share-heading');
+      const countEl = document.getElementById('collab-inbox-count');
+      const inboxEl = document.getElementById('collab-inbox-list');
+
+      if (subtitle) {
+        subtitle.textContent = cfg.sessionToken
+          ? `Connected · Share flights with ${partner.displayName}`
+          : 'Sign in to share flights with Brittany or Dmitriy';
+      }
+      if (shareHeading) {
+        shareHeading.textContent = `Share a Flight with ${partner.displayName}`;
+      }
+      if (authBanner) authBanner.classList.toggle('hidden', Boolean(cfg.sessionToken));
+      if (mainBody) mainBody.classList.toggle('hidden', !cfg.sessionToken);
+      if (!cfg.sessionToken) return;
+
+      if (countEl) countEl.textContent = `${collabInbox.length} pending`;
+      if (inboxEl) {
+        if (!collabInbox.length) {
+          inboxEl.innerHTML = `
+            <div class="rounded-2xl bg-[#141417] border border-white/[0.06] p-4 text-center text-xs text-white/50">
+              No pending shared flights from ${escapeHtml(partner.displayName)}.
+            </div>
+          `;
+        } else {
+          inboxEl.innerHTML = collabInbox.map(item => {
+            const f = item.flight || item;
+            const cb = getCabinClassBadgeStyle(f.cabinClass);
+            return `
+              <div onclick="openCollabFlightModal('${escapeHtml(item.shareId)}')"
+                class="rounded-2xl bg-[#16161A] hover:bg-[#1C1C22] border border-periwinkle/30 p-3.5 space-y-2.5 cursor-pointer transition">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    ${getAirlineBadge(f.airline)}
+                    <span class="text-xs font-bold text-white truncate">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-periwinkle/20 text-periwinkle text-[10px] font-bold shrink-0">From ${escapeHtml(item.fromDisplayName || partner.displayName)}</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-white/75">
+                  <span>${escapeHtml(f.date)} · ${escapeHtml(f.depTime)} → ${escapeHtml(f.arrTime)}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${cb.cls}">${escapeHtml(cb.label)}</span>
+                </div>
+                ${f.aircraft ? `<div class="text-[11px] text-white/55">Aircraft: ${escapeHtml(f.aircraft)}</div>` : ''}
+                <div class="flex items-center gap-2 pt-1">
+                  <button type="button" onclick="event.stopPropagation(); respondToSharedFlight('${escapeHtml(item.shareId)}', 'accept')"
+                    class="flex-1 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-300 text-xs font-bold transition">✓ Accept</button>
+                  <button type="button" onclick="event.stopPropagation(); respondToSharedFlight('${escapeHtml(item.shareId)}', 'reject')"
+                    class="flex-1 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/25 text-red-300 text-xs font-bold transition">✕ Reject</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      renderCollabShareList();
+    }
+
+    function renderCollabShareList() {
+      const listEl = document.getElementById('collab-share-list');
+      if (!listEl) return;
+      const q = (document.getElementById('collab-share-search')?.value || '').trim().toLowerCase();
+      const partner = getCollabPartner();
+
+      const sorted = [...flights].sort((a, b) => {
+        if (a.status === 'Active' && b.status !== 'Active') return -1;
+        if (a.status !== 'Active' && b.status === 'Active') return 1;
+        return (b.date || '').localeCompare(a.date || '');
+      });
+
+      const matches = sorted.filter(f => {
+        if (!q) return true;
+        return `${f.flightNo} ${f.orig} ${f.dest} ${f.date} ${f.airlineName || ''} ${f.aircraft || ''}`.toLowerCase().includes(q);
+      }).slice(0, 25);
+
+      if (!matches.length) {
+        listEl.innerHTML = `<div class="text-xs text-white/45 py-3 text-center">No matching flights in your diary.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = matches.map(f => `
+        <div class="rounded-xl bg-[#141418] border border-white/[0.06] p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-white truncate">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</div>
+            <div class="text-[11px] text-white/50 truncate">${escapeHtml(f.date)}${f.cabinClass ? ` · ${escapeHtml(f.cabinClass)}` : ''}${f.aircraft ? ` · ${escapeHtml(f.aircraft)}` : ''}</div>
+          </div>
+          <button type="button" onclick="shareFlightWithPartner('${f.id}')"
+            class="px-3 py-1.5 rounded-lg bg-periwinkle/20 hover:bg-periwinkle/35 border border-periwinkle/35 text-[#A5ABFF] text-[11px] font-bold shrink-0 transition">
+            Share → ${escapeHtml(partner.displayName)}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function openCollabFlightModal(shareId) {
+      const item = collabInbox.find(x => x.shareId === shareId);
+      if (!item) return;
+      const f = item.flight || item;
+      const cb = getCabinClassBadgeStyle(f.cabinClass);
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              ${getAirlineBadge(f.airline)}
+              <span class="text-base font-bold text-white">${escapeHtml(f.airlineName || f.airline)} · ${escapeHtml(f.flightNo)}</span>
+            </div>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+
+          <div class="px-3 py-2 rounded-xl bg-periwinkle/15 border border-periwinkle/30 text-xs text-[#B8BEFF]">
+            Shared by <strong>${escapeHtml(item.fromDisplayName || 'Collaborator')}</strong> · Confirmation &amp; seat excluded
+          </div>
+
+          <div class="rounded-2xl bg-[#1A1A1F] p-4 flex items-center justify-between">
+            <div>
+              <div class="text-3xl font-extrabold text-white">${escapeHtml(f.orig)}</div>
+              <div class="text-xs text-white/55">${escapeHtml(AIRPORTS[f.orig]?.city || f.orig)}</div>
+              <div class="text-sm font-bold text-emerald-400 mt-1">${escapeHtml(f.depTime)}</div>
+            </div>
+            <div class="text-center">
+              <div class="text-xs text-white/50">${escapeHtml(f.date)}</div>
+              <div class="text-xs font-semibold text-periwinkle mt-1">${(f.distanceMi || 0).toLocaleString()} mi</div>
+            </div>
+            <div class="text-right">
+              <div class="text-3xl font-extrabold text-white">${escapeHtml(f.dest)}</div>
+              <div class="text-xs text-white/55">${escapeHtml(AIRPORTS[f.dest]?.city || f.dest)}</div>
+              <div class="text-sm font-bold text-emerald-400 mt-1">${escapeHtml(f.arrTime)}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="rounded-xl bg-[#1A1A1F] p-3">
+              <div class="text-white/45">Cabin Class</div>
+              <div class="mt-1"><span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${cb.cls}">${escapeHtml(cb.label)}</span></div>
+            </div>
+            <div class="rounded-xl bg-[#1A1A1F] p-3">
+              <div class="text-white/45">Aircraft</div>
+              <div class="font-bold text-white mt-0.5">${escapeHtml(f.aircraft || '—')}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 pt-1">
+            <button type="button" onclick="respondToSharedFlight('${escapeHtml(shareId)}', 'reject')"
+              class="flex-1 py-3 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/25 text-red-300 text-xs font-bold transition">
+              ✕ Reject
+            </button>
+            <button type="button" onclick="respondToSharedFlight('${escapeHtml(shareId)}', 'accept')"
+              class="flex-1 py-3 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition">
+              ✓ Accept &amp; Add
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function shareFlightWithPartner(flightId) {
+      const cfg = getGistConfig();
+      if (!cfg.sessionToken) {
+        showToast('Sign in first under Cloud Sync');
+        openCloudSyncModal();
+        return;
+      }
+      const f = flights.find(x => x.id === flightId);
+      if (!f) return;
+      const partner = getCollabPartner();
+
+      try {
+        showToast(`Sharing ${f.flightNo} with ${partner.displayName}...`);
+        const res = await fetch(`${WORKER_BASE_URL}/collaborators/share`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${cfg.sessionToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            toUser: partner.username,
+            flight: sanitizeFlightForShare(f)
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || `Share failed (${res.status})`);
+        showToast(`Shared ${f.flightNo} (${f.orig} → ${f.dest}) with ${partner.displayName}`);
+      } catch (err) {
+        showToast(err.message || 'Could not share flight');
+      }
+    }
+
+    async function respondToSharedFlight(shareId, action) {
+      const cfg = getGistConfig();
+      if (!cfg.sessionToken) return;
+      try {
+        const res = await fetch(`${WORKER_BASE_URL}/collaborators/respond`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${cfg.sessionToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ shareId, action })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || `Action failed (${res.status})`);
+
+        collabInbox = Array.isArray(data.inbox) ? data.inbox : collabInbox.filter(x => x.shareId !== shareId);
+        updateCollabBadge();
+
+        if (action === 'accept' && Array.isArray(data.flights)) {
+          flights = data.flights;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
+          updateGlobeRoutes();
+          renderFlightsList();
+          renderProfileOverview();
+        }
+        closeModal();
+        renderCollabTab();
+        showToast(action === 'accept' ? 'Added shared flight to your diary!' : 'Shared flight rejected');
+      } catch (err) {
+        showToast(err.message || 'Could not update shared flight');
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => { });
@@ -5078,6 +5436,7 @@
       const cfg = getGistConfig();
       if (cfg.sessionToken && cfg.autoSync !== false) {
         await pullFlightsFromGist(true);
+        await fetchCollabInbox(true);
       }
     });
   </script>

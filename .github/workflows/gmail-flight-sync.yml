@@ -718,29 +718,34 @@ jobs:
               if isinstance(parsed, dict):
                   existing = parsed.get("flights", [])
                   last_synced_epoch = parsed.get("gmailLastSyncedEpoch")
+                  shared_inbox = parsed.get("sharedInbox")
               elif isinstance(parsed, list):
                   existing = parsed
                   last_synced_epoch = None
+                  shared_inbox = None
               else:
                   raise RuntimeError(f"Unexpected JSON structure in Gist {gist_id}; aborting safe patch.")
               if not isinstance(existing, list):
                   raise RuntimeError(f"Gist {gist_id} flights field is not a list; aborting safe patch.")
-              return existing, last_synced_epoch
+              return existing, last_synced_epoch, shared_inbox
 
-          def patch_gist_state(gist_id, gh_pat, original_count, all_flights, new_epoch):
+          def patch_gist_state(gist_id, gh_pat, original_count, all_flights, new_epoch, shared_inbox=None):
               if len(all_flights) < original_count:
                   raise RuntimeError(
                       f"Refusing to patch Gist {gist_id}: merged count ({len(all_flights)}) < existing ({original_count})."
                   )
+              payload_obj = {
+                  "updatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
+                  "gmailLastSyncedEpoch": new_epoch,
+                  "count": len(all_flights),
+                  "flights": all_flights,
+              }
+              if isinstance(shared_inbox, list) and len(shared_inbox) > 0:
+                  payload_obj["sharedInbox"] = shared_inbox
               body = json.dumps({
                   "files": {
                       GIST_FILENAME: {
-                          "content": json.dumps({
-                              "updatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
-                              "gmailLastSyncedEpoch": new_epoch,
-                              "count": len(all_flights),
-                              "flights": all_flights,
-                          }, indent=2)
+                          "content": json.dumps(payload_obj, indent=2)
                       }
                   }
               }).encode("utf-8")
@@ -796,7 +801,7 @@ jobs:
                   print(f"[{label_name}] Skipped: missing refresh token or Gist ID.")
                   return
 
-              existing_flights, last_synced_epoch = fetch_gist_state(gist_id, gh_pat)
+              existing_flights, last_synced_epoch, shared_inbox = fetch_gist_state(gist_id, gh_pat)
               original_count = len(existing_flights)
               run_start_epoch = int(dt.datetime.now(dt.timezone.utc).timestamp())
 
@@ -952,7 +957,7 @@ jobs:
 
               next_epoch = max(max_msg_epoch, run_start_epoch)
               if added > 0 or enriched_existing > 0 or last_synced_epoch is None:
-                  patch_gist_state(gist_id, gh_pat, original_count, merged_flights, next_epoch)
+                  patch_gist_state(gist_id, gh_pat, original_count, merged_flights, next_epoch, shared_inbox)
               print(
                   f"[{label_name}] Cutoff={cutoff_epoch}; msgs={len(messages)}; "
                   f"skipped_no_conf={skipped_no_conf}; skipped_non_flight={skipped_non_flight}; "
