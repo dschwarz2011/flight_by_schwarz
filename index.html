@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.32.1/dist/globe.gl.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.41.4/dist/globe.gl.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -271,7 +271,8 @@
             </button>
             <button onclick="switchTab('add', 'manual')"
               class="p-1.5 text-white/90 hover:text-white active:scale-95 transition" title="Add Flight">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round">
                 <line x1="12" y1="5" x2="12" y2="19"></line>
                 <line x1="5" y1="12" x2="19" y2="12"></line>
               </svg>
@@ -394,7 +395,8 @@
 
           <div class="rounded-[24px] bg-[#141417] p-4 border border-white/[0.06] space-y-3.5">
             <div class="flex items-center gap-3.5">
-              <img id="profile-avatar-img" src="icon-192.png" alt="Flight by Schwarz Captain" onclick="openAvatarZoomModal()" title="Tap to enlarge"
+              <img id="profile-avatar-img" src="icon-192.png" alt="Flight by Schwarz Captain"
+                onclick="openAvatarZoomModal()" title="Tap to enlarge"
                 class="w-14 h-14 rounded-full object-cover border-2 border-periwinkle/60 shadow-lg shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition" />
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2">
@@ -487,7 +489,8 @@
                     <span id="cloud-sync-badge"
                       class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white/60">Sign In</span>
                   </div>
-                  <div id="cloud-sync-subtext" class="text-xs text-white/50">Sign in once to sync your flights across devices</div>
+                  <div id="cloud-sync-subtext" class="text-xs text-white/50">Sign in once to sync your flights across
+                    devices</div>
                 </div>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                   class="text-white/40">
@@ -1701,11 +1704,28 @@
           .labelSize(1.25)
           .labelDotRadius(0)
           .labelColor(() => 'rgba(255,255,255,0.88)')
-          .labelResolution(2);
+          .labelResolution(3);
+
+        if (typeof globeInstance.globeTileEngineUrl === 'function') {
+          globeInstance.globeTileEngineUrl((x, y, l) =>
+            `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${l}/${y}/${x}`
+          );
+          if (typeof globeInstance.globeTileEngineMaxZoom === 'function') {
+            globeInstance.globeTileEngineMaxZoom(14);
+          }
+        }
+
+        const renderer = typeof globeInstance.renderer === 'function' ? globeInstance.renderer() : null;
+        if (renderer && typeof renderer.setPixelRatio === 'function') {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+        }
 
         globeInstance.pointOfView({ lat: 25, lng: -88, altitude: 1.95 }, 0);
         const controls = globeInstance.controls();
         controls.enableZoom = true;
+        controls.zoomSpeed = 0.85;
+        controls.minDistance = 108;
+        controls.maxDistance = 500;
         controls.autoRotate = false;
         updateGlobeRoutes();
       } catch (err) {
@@ -2436,6 +2456,17 @@
         : { small: 'icon-192.png', large: 'icon-512.png' };
     }
 
+    function getAvatarAssets() {
+      const auth = getGistConfig();
+      const user = (auth.username || auth.user || '').toLowerCase();
+      const disp = (auth.displayName || '').toLowerCase();
+      const name = (getProfileConfig().name || '').toLowerCase();
+      const isBrittany = user === 'bbschwarz17' || user === 'brittany' || disp.includes('brittany') || name.includes('brittany');
+      return isBrittany
+        ? { small: 'icon-brittany-192.png', large: 'icon-brittany-512.png' }
+        : { small: 'icon-192.png', large: 'icon-512.png' };
+    }
+
     function saveProfileConfig(cfg) {
       localStorage.setItem(PROFILE_CFG_KEY, JSON.stringify({
         name: (cfg.name || 'Traveler').trim() || 'Traveler',
@@ -2887,9 +2918,9 @@
 
     const ALL_CONTINENTS = ['North America', 'South America', 'Europe', 'Africa', 'Asia', 'Oceania', 'Antarctica'];
     const ALL_US_STATES = [
-      'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
-      'MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC',
-      'SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'
+      'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
+      'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC',
+      'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'
     ];
 
     function getScopeMatchingFlights(scopeId, year = 'ALL') {
@@ -4582,7 +4613,7 @@
                   airlineName = leg?.airline?.name || airlineName;
                 }
               }
-            } catch (_) {}
+            } catch (_) { }
           }
           let seat = bcbp.seat;
           let seatType = '';
@@ -4597,7 +4628,7 @@
                 seat = parsedSeat.seat;
                 seatType = parsedSeat.seatType;
               }
-            } catch (_) {}
+            } catch (_) { }
           }
           const est = estimateRouteTimes(bcbp.orig, bcbp.dest, aircraft);
           const { merged } = upsertFlightRecord({
@@ -4874,10 +4905,10 @@
               const leg = legs.length === 1
                 ? legs[0]
                 : (legs.find(l => {
-                    const oI = l?.departure?.airport?.iata?.toUpperCase();
-                    const dI = l?.arrival?.airport?.iata?.toUpperCase();
-                    return oI && dI && (codes.includes(oI) && codes.includes(dI));
-                  }) || legs[0]);
+                  const oI = l?.departure?.airport?.iata?.toUpperCase();
+                  const dI = l?.arrival?.airport?.iata?.toUpperCase();
+                  return oI && dI && (codes.includes(oI) && codes.includes(dI));
+                }) || legs[0]);
               if (leg?.departure?.airport?.iata) orig = leg.departure.airport.iata.toUpperCase();
               if (leg?.arrival?.airport?.iata) dest = leg.arrival.airport.iata.toUpperCase();
               apiDep = formatAeroLocalTime(leg?.departure?.scheduledTime?.local || '');
