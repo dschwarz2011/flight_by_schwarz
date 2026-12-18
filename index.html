@@ -333,12 +333,20 @@
               </select>
             </div>
             <div>
-              <label class="block text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Airport /
-                Sort</label>
+              <label class="block text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Airport</label>
+              <select id="flights-airport-select" onchange="renderFlightsList()"
+                class="w-full bg-[#18181B] text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-white/10 outline-none">
+                <option value="ALL">Airport</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Trip Type &amp; Sort</label>
               <div class="flex gap-1">
-                <select id="flights-airport-select" onchange="renderFlightsList()"
+                <select id="flights-purpose-select" onchange="renderFlightsList()"
                   class="w-1/2 bg-[#18181B] text-white text-xs font-medium px-1.5 py-1.5 rounded-lg border border-white/10 outline-none">
-                  <option value="ALL">Airport</option>
+                  <option value="ALL">All Trips</option>
+                  <option value="BUSINESS">💼 Work</option>
+                  <option value="LEISURE">🏖️ Leisure</option>
                 </select>
                 <select id="flights-sort-select" onchange="renderFlightsList()"
                   class="w-1/2 bg-[#18181B] text-white text-xs font-medium px-1.5 py-1.5 rounded-lg border border-white/10 outline-none">
@@ -2238,6 +2246,8 @@
       if (airlineSel) airlineSel.value = 'ALL';
       if (aircraftSel) aircraftSel.value = 'ALL';
       if (airportSel) airportSel.value = 'ALL';
+      const purposeSel = document.getElementById('flights-purpose-select');
+      if (purposeSel) purposeSel.value = 'ALL';
       renderGlobeYearBar();
       updateGlobeRoutes();
       renderFlightYearPills();
@@ -2315,6 +2325,12 @@
       if (airportFilter !== 'ALL') {
         pool = pool.filter(f => f.orig === airportFilter || f.dest === airportFilter);
       }
+      const purposeFilter = document.getElementById('flights-purpose-select')?.value || 'ALL';
+      if (purposeFilter === 'BUSINESS') {
+        pool = pool.filter(f => isBusinessReason(f));
+      } else if (purposeFilter === 'LEISURE') {
+        pool = pool.filter(f => !isBusinessReason(f));
+      }
       if (searchQ) {
         pool = pool.filter(f => {
           const origCity = AIRPORTS[f.orig]?.city || '';
@@ -2332,7 +2348,7 @@
       }
 
       const hasActiveFilters = selectedFlightsYear !== 'ALL' || classFilter !== 'ALL' ||
-        airlineFilter !== 'ALL' || aircraftFilter !== 'ALL' || airportFilter !== 'ALL' || Boolean(searchQ);
+        airlineFilter !== 'ALL' || aircraftFilter !== 'ALL' || airportFilter !== 'ALL' || purposeFilter !== 'ALL' || Boolean(searchQ);
       const summaryEl = document.getElementById('flights-active-filter-summary');
       const countLabelEl = document.getElementById('flights-filter-count-label');
       if (summaryEl && countLabelEl) {
