@@ -1399,6 +1399,83 @@
       }
     }
 
+    function parseFlightTimeToMinutes(raw) {
+      if (!raw) return null;
+      const s = String(raw).trim();
+      const ampm = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)$/i);
+      if (ampm) {
+        let h = parseInt(ampm[1], 10);
+        const m = parseInt(ampm[2], 10);
+        if (h < 1 || h > 12 || m < 0 || m > 59) return null;
+        const mer = ampm[3].toUpperCase();
+        if (mer === 'PM' && h < 12) h += 12;
+        if (mer === 'AM' && h === 12) h = 0;
+        return h * 60 + m;
+      }
+      const m24 = s.match(/^([01]?\d|2[0-3]):([0-5]\d)(?::\d{2})?$/);
+      if (m24) {
+        return parseInt(m24[1], 10) * 60 + parseInt(m24[2], 10);
+      }
+      return null;
+    }
+
+    function isFlightFinished(f, now = new Date()) {
+      if (!f || !f.date) return f?.status === 'Finished';
+      const parts = String(f.date).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!parts) return f.status === 'Finished';
+      const y = Number(parts[1]);
+      const mo = Number(parts[2]);
+      const d = Number(parts[3]);
+      const dayOffset = Number(f.dayOffset || 0);
+
+      const arrMins = parseFlightTimeToMinutes(f.arrTime);
+      const depMins = parseFlightTimeToMinutes(f.depTime);
+
+      let effectiveOffset = Number.isFinite(dayOffset) ? dayOffset : 0;
+      if (arrMins !== null && depMins !== null && effectiveOffset === 0 && arrMins < depMins - 180) {
+        effectiveOffset = 1;
+      }
+
+      if (arrMins !== null) {
+        const hrs = Math.floor(arrMins / 60);
+        const mins = arrMins % 60;
+        const arrivalLocal = new Date(y, mo - 1, d + effectiveOffset, hrs, mins, 0, 0);
+        return arrivalLocal.getTime() <= now.getTime();
+      }
+
+      const endOfDayLocal = new Date(y, mo - 1, d + effectiveOffset, 23, 59, 59, 999);
+      return endOfDayLocal.getTime() <= now.getTime();
+    }
+
+    function refreshFlightStatuses(options = {}) {
+      const { pushIfChanged = false } = options;
+      const now = new Date();
+      let changed = 0;
+
+      flights = flights.map(f => {
+        const norm = normalizeFlightRecord(f);
+        const finished = isFlightFinished(norm, now);
+        const nextStatus = finished ? 'Finished' : 'Active';
+        if (norm.status !== nextStatus) {
+          changed++;
+          return {
+            ...norm,
+            status: nextStatus,
+            statusLabel: finished ? 'Landed' : (norm.statusLabel || 'On time')
+          };
+        }
+        return norm;
+      });
+
+      if (changed > 0) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
+        if (pushIfChanged && isCloudConnected() && getGistConfig().autoSync !== false) {
+          scheduleCloudPush();
+        }
+      }
+      return changed;
+    }
+
     function normalizeFlightRecord(f) {
       const rawClass = f.rawCabinClass || f.cabinClass || '1';
       return {
@@ -1417,6 +1494,7 @@
         flights = [];
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
+      refreshFlightStatuses({ pushIfChanged: false });
     }
 
     function saveFlights(skipCloudPush = false) {
@@ -1507,6 +1585,7 @@
         if (!Array.isArray(remoteFlights)) throw new Error('Invalid cloud database format');
 
         flights = remoteFlights.map(normalizeFlightRecord);
+        refreshFlightStatuses({ pushIfChanged: true });
         saveFlights(true);
         const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         setGistConfig({ ...cfg, lastSynced: nowStr });
@@ -1882,6 +1961,7 @@
     }
 
     function updateGlobeRoutes() {
+      refreshFlightStatuses({ pushIfChanged: false });
       renderGlobeYearBar();
       if (!globeInstance) return;
       const arcs = [];
@@ -2197,6 +2277,7 @@
     }
 
     function renderFlightsList() {
+      refreshFlightStatuses({ pushIfChanged: true });
       const yearScopedFlights = selectedFlightsYear === 'ALL'
         ? flights
         : flights.filter(f => getFlightYear(f) === selectedFlightsYear);
@@ -5821,6 +5902,13 @@
         await pullFlightsFromGist(true);
         await fetchCollabInbox(true);
       }
+      setInterval(() => {
+        if (refreshFlightStatuses({ pushIfChanged: true }) > 0) {
+          updateGlobeRoutes();
+          if (currentTab === 'flights') renderFlightsList();
+          renderProfileOverview();
+        }
+      }, 60000);
     });
   </script>
 </body>
