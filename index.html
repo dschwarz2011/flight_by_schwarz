@@ -340,7 +340,8 @@
               </select>
             </div>
             <div>
-              <label class="block text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Trip Type &amp; Sort</label>
+              <label class="block text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Trip Type &amp;
+                Sort</label>
               <div class="flex gap-1">
                 <select id="flights-purpose-select" onchange="renderFlightsList()"
                   class="w-1/2 bg-[#18181B] text-white text-xs font-medium px-1.5 py-1.5 rounded-lg border border-white/10 outline-none">
@@ -387,6 +388,16 @@
             </select>
           </div>
         </div>
+
+        <form onsubmit="event.preventDefault(); jumpToAirportCode();" class="flex items-center gap-2 pb-3 shrink-0">
+          <input id="airport-code-search" type="text" maxlength="3"
+            placeholder="Lookup airport code (e.g. DFW, JFK, LHR)..."
+            class="flex-1 bg-[#18181B] text-white text-xs uppercase px-3.5 py-2.5 rounded-xl border border-white/10 focus:border-periwinkle outline-none placeholder-white/40" />
+          <button type="submit"
+            class="px-3.5 py-2.5 rounded-xl bg-periwinkle/25 hover:bg-periwinkle/35 border border-periwinkle/40 text-xs font-bold text-[#A5ABFF] transition">
+            Check
+          </button>
+        </form>
 
         <div id="airport-scroll-body" class="flex-1 overflow-y-auto no-scrollbar pb-28 space-y-3.5"></div>
       </div>
@@ -723,7 +734,8 @@
 
           <div class="space-y-2.5 pt-1">
             <div class="flex items-center justify-between px-0.5">
-              <span id="collab-share-heading" class="text-xs font-bold uppercase tracking-wider text-white/65">Share Flights</span>
+              <span id="collab-share-heading" class="text-xs font-bold uppercase tracking-wider text-white/65">Share
+                Flights</span>
               <span class="text-[10px] text-white/45">Omits confirmation &amp; seat</span>
             </div>
 
@@ -1899,24 +1911,30 @@
         controls.autoRotate = false;
 
         let lastZoomAlt = 1.95;
-        function applyZoomPointStyle() {
+        function applyZoomGlobeStyle() {
           if (!globeInstance) return;
           const alt = globeInstance.pointOfView()?.altitude ?? 1.95;
           const t = Math.max(0, Math.min(1, (alt - 0.35) / 1.0));
-          const alpha = (0.18 + t * 0.74).toFixed(2);
+          const ptAlpha = (0.18 + t * 0.74).toFixed(2);
           const radius = +(0.08 + t * 0.27).toFixed(3);
           const pAlt = +(0.002 + t * 0.008).toFixed(4);
+          const arcAlpha = (0.15 + t * 0.80).toFixed(2);
+          const arcW = +(0.18 + t * 0.47).toFixed(2);
           globeInstance
-            .pointColor(() => `rgba(239, 68, 68, ${alpha})`)
+            .pointColor(() => `rgba(239, 68, 68, ${ptAlpha})`)
             .pointRadius(radius)
-            .pointAltitude(pAlt);
+            .pointAltitude(pAlt)
+            .arcColor(d => d.isActive
+              ? [`rgba(56, 189, 248, ${arcAlpha})`, `rgba(168, 85, 247, ${arcAlpha})`]
+              : [`rgba(168, 85, 247, ${arcAlpha})`, `rgba(236, 72, 153, ${arcAlpha})`])
+            .arcStroke(arcW);
         }
-        applyZoomPointStyle();
+        applyZoomGlobeStyle();
         controls.addEventListener('change', () => {
           const alt = globeInstance?.pointOfView()?.altitude ?? 1.95;
           if (Math.abs(alt - lastZoomAlt) >= 0.06) {
             lastZoomAlt = alt;
-            applyZoomPointStyle();
+            applyZoomGlobeStyle();
           }
         });
 
@@ -2274,29 +2292,29 @@
     }
 
     const STATE_TZ = {
-      CT:'America/New_York',DE:'America/New_York',FL:'America/New_York',GA:'America/New_York',IN:'America/New_York',KY:'America/New_York',ME:'America/New_York',MD:'America/New_York',MA:'America/New_York',MI:'America/New_York',NH:'America/New_York',NJ:'America/New_York',NY:'America/New_York',NC:'America/New_York',OH:'America/New_York',PA:'America/New_York',RI:'America/New_York',SC:'America/New_York',VT:'America/New_York',VA:'America/New_York',WV:'America/New_York',DC:'America/New_York',
-      AL:'America/Chicago',AR:'America/Chicago',IL:'America/Chicago',IA:'America/Chicago',KS:'America/Chicago',LA:'America/Chicago',MN:'America/Chicago',MS:'America/Chicago',MO:'America/Chicago',NE:'America/Chicago',ND:'America/Chicago',OK:'America/Chicago',SD:'America/Chicago',TN:'America/Chicago',TX:'America/Chicago',WI:'America/Chicago',
-      CO:'America/Denver',ID:'America/Denver',MT:'America/Denver',NM:'America/Denver',UT:'America/Denver',WY:'America/Denver',
-      AZ:'America/Phoenix',
-      CA:'America/Los_Angeles',NV:'America/Los_Angeles',OR:'America/Los_Angeles',WA:'America/Los_Angeles',
-      AK:'America/Anchorage',HI:'Pacific/Honolulu'
+      CT: 'America/New_York', DE: 'America/New_York', FL: 'America/New_York', GA: 'America/New_York', IN: 'America/New_York', KY: 'America/New_York', ME: 'America/New_York', MD: 'America/New_York', MA: 'America/New_York', MI: 'America/New_York', NH: 'America/New_York', NJ: 'America/New_York', NY: 'America/New_York', NC: 'America/New_York', OH: 'America/New_York', PA: 'America/New_York', RI: 'America/New_York', SC: 'America/New_York', VT: 'America/New_York', VA: 'America/New_York', WV: 'America/New_York', DC: 'America/New_York',
+      AL: 'America/Chicago', AR: 'America/Chicago', IL: 'America/Chicago', IA: 'America/Chicago', KS: 'America/Chicago', LA: 'America/Chicago', MN: 'America/Chicago', MS: 'America/Chicago', MO: 'America/Chicago', NE: 'America/Chicago', ND: 'America/Chicago', OK: 'America/Chicago', SD: 'America/Chicago', TN: 'America/Chicago', TX: 'America/Chicago', WI: 'America/Chicago',
+      CO: 'America/Denver', ID: 'America/Denver', MT: 'America/Denver', NM: 'America/Denver', UT: 'America/Denver', WY: 'America/Denver',
+      AZ: 'America/Phoenix',
+      CA: 'America/Los_Angeles', NV: 'America/Los_Angeles', OR: 'America/Los_Angeles', WA: 'America/Los_Angeles',
+      AK: 'America/Anchorage', HI: 'Pacific/Honolulu'
     };
 
     const AIRPORT_TZ_MAP = {
-      CDG:'Europe/Paris',ORY:'Europe/Paris',NCE:'Europe/Paris',LYS:'Europe/Paris',
-      LHR:'Europe/London',LGW:'Europe/London',STN:'Europe/London',LTN:'Europe/London',MAN:'Europe/London',EDI:'Europe/London',
-      AMS:'Europe/Amsterdam',FRA:'Europe/Berlin',MUC:'Europe/Berlin',BER:'Europe/Berlin',TXL:'Europe/Berlin',NUE:'Europe/Berlin',
-      MAD:'Europe/Madrid',BCN:'Europe/Madrid',SVQ:'Europe/Madrid',PMI:'Europe/Madrid',IBZ:'Europe/Madrid',ALC:'Europe/Madrid',EAS:'Europe/Madrid',LPA:'Atlantic/Canary',ACE:'Atlantic/Canary',
-      FCO:'Europe/Rome',MXP:'Europe/Rome',LIN:'Europe/Rome',NAP:'Europe/Rome',FLR:'Europe/Rome',OLB:'Europe/Rome',BRI:'Europe/Rome',
-      CPH:'Europe/Copenhagen',OSL:'Europe/Oslo',TOS:'Europe/Oslo',VIE:'Europe/Vienna',GVA:'Europe/Zurich',PRG:'Europe/Prague',BUD:'Europe/Budapest',DUB:'Europe/Dublin',LIS:'Europe/Lisbon',OPO:'Europe/Lisbon',
-      ATH:'Europe/Athens',JTR:'Europe/Athens',JMK:'Europe/Athens',EFL:'Europe/Athens',MLO:'Europe/Athens',
-      DBV:'Europe/Zagreb',SPU:'Europe/Zagreb',ZAG:'Europe/Zagreb',BEG:'Europe/Belgrade',TIV:'Europe/Podgorica',
-      CUN:'America/Cancun',MEX:'America/Mexico_City',QRO:'America/Mexico_City',BJX:'America/Mexico_City',OAX:'America/Mexico_City',PVR:'America/Mexico_City',SJD:'America/Mazatlan',
-      SJU:'America/Puerto_Rico',SXM:'America/Lower_Princes',SBH:'America/St_Barthelemy',NAS:'America/Nassau',PLS:'America/Grand_Turk',
-      GUA:'America/Guatemala',SJO:'America/Costa_Rica',PTY:'America/Panama',BOG:'America/Bogota',MDE:'America/Bogota',CTG:'America/Bogota',
-      LIM:'America/Lima',CUZ:'America/Lima',GRU:'America/Sao_Paulo',GIG:'America/Sao_Paulo',IGU:'America/Sao_Paulo',
-      EZE:'America/Argentina/Buenos_Aires',AEP:'America/Argentina/Buenos_Aires',IGR:'America/Argentina/Buenos_Aires',
-      YYZ:'America/Toronto',YYC:'America/Edmonton'
+      CDG: 'Europe/Paris', ORY: 'Europe/Paris', NCE: 'Europe/Paris', LYS: 'Europe/Paris',
+      LHR: 'Europe/London', LGW: 'Europe/London', STN: 'Europe/London', LTN: 'Europe/London', MAN: 'Europe/London', EDI: 'Europe/London',
+      AMS: 'Europe/Amsterdam', FRA: 'Europe/Berlin', MUC: 'Europe/Berlin', BER: 'Europe/Berlin', TXL: 'Europe/Berlin', NUE: 'Europe/Berlin',
+      MAD: 'Europe/Madrid', BCN: 'Europe/Madrid', SVQ: 'Europe/Madrid', PMI: 'Europe/Madrid', IBZ: 'Europe/Madrid', ALC: 'Europe/Madrid', EAS: 'Europe/Madrid', LPA: 'Atlantic/Canary', ACE: 'Atlantic/Canary',
+      FCO: 'Europe/Rome', MXP: 'Europe/Rome', LIN: 'Europe/Rome', NAP: 'Europe/Rome', FLR: 'Europe/Rome', OLB: 'Europe/Rome', BRI: 'Europe/Rome',
+      CPH: 'Europe/Copenhagen', OSL: 'Europe/Oslo', TOS: 'Europe/Oslo', VIE: 'Europe/Vienna', GVA: 'Europe/Zurich', PRG: 'Europe/Prague', BUD: 'Europe/Budapest', DUB: 'Europe/Dublin', LIS: 'Europe/Lisbon', OPO: 'Europe/Lisbon',
+      ATH: 'Europe/Athens', JTR: 'Europe/Athens', JMK: 'Europe/Athens', EFL: 'Europe/Athens', MLO: 'Europe/Athens',
+      DBV: 'Europe/Zagreb', SPU: 'Europe/Zagreb', ZAG: 'Europe/Zagreb', BEG: 'Europe/Belgrade', TIV: 'Europe/Podgorica',
+      CUN: 'America/Cancun', MEX: 'America/Mexico_City', QRO: 'America/Mexico_City', BJX: 'America/Mexico_City', OAX: 'America/Mexico_City', PVR: 'America/Mexico_City', SJD: 'America/Mazatlan',
+      SJU: 'America/Puerto_Rico', SXM: 'America/Lower_Princes', SBH: 'America/St_Barthelemy', NAS: 'America/Nassau', PLS: 'America/Grand_Turk',
+      GUA: 'America/Guatemala', SJO: 'America/Costa_Rica', PTY: 'America/Panama', BOG: 'America/Bogota', MDE: 'America/Bogota', CTG: 'America/Bogota',
+      LIM: 'America/Lima', CUZ: 'America/Lima', GRU: 'America/Sao_Paulo', GIG: 'America/Sao_Paulo', IGU: 'America/Sao_Paulo',
+      EZE: 'America/Argentina/Buenos_Aires', AEP: 'America/Argentina/Buenos_Aires', IGR: 'America/Argentina/Buenos_Aires',
+      YYZ: 'America/Toronto', YYC: 'America/Edmonton'
     };
 
     function getAirportTimeZone(code) {
@@ -2403,7 +2421,9 @@
       }
       if (nowMs < win.arrUtcMs) {
         const left = win.arrUtcMs - nowMs;
-        return { phase: 'IN_FLIGHT', status: 'Active', label: `In flight · ${formatRemainingShort(left)} left` };
+        const total = Math.max(1, win.arrUtcMs - win.depUtcMs);
+        const progressPct = Math.max(3, Math.min(97, Math.round(((nowMs - win.depUtcMs) / total) * 100)));
+        return { phase: 'IN_FLIGHT', status: 'Active', label: `In flight · ${formatRemainingShort(left)} left`, progressPct };
       }
       return { phase: 'LANDED', status: 'Finished', label: 'Arrived' };
     }
@@ -2677,13 +2697,26 @@
                   </div>
                 </div>
               </div>
+              ${isInFlight ? `
+                <div class="mt-2.5 space-y-1">
+                  <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-sky-400 via-periwinkle to-emerald-400 transition-all" style="width:${phaseInfo.progressPct || 50}%"></div>
+                  </div>
+                  <div class="flex justify-between text-[10px] text-sky-300/80 font-semibold">
+                    <span>Departed ${escapeHtml(leg.orig)}</span>
+                    <span>${phaseInfo.progressPct || 50}%</span>
+                    <span>Landing ${escapeHtml(leg.dest)}</span>
+                  </div>
+                </div>
+              ` : ''}
               ${dayOfTravelChips}
             </div>
             ${(leg.layoverText || leg._computedLayoverText) && idx < g.legs.length - 1 ? `
-              <div class="my-3.5 px-3.5 py-2.5 rounded-xl bg-[#242429] flex items-center justify-between text-xs font-medium text-white/75">
-                <span>${escapeHtml(leg.layoverText || leg._computedLayoverText)}</span>
+              <button type="button" onclick="openAirportLoungeQuick('${escapeHtml(leg.dest)}')"
+                class="w-full my-3.5 px-3.5 py-2.5 rounded-xl bg-[#242429] hover:bg-[#2C2C33] flex items-center justify-between text-xs font-medium text-white/75 text-left transition">
+                <span>${escapeHtml(leg.layoverText || leg._computedLayoverText)} · <span class="text-sky-300 font-semibold">Lounges</span></span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="text-white/45"><polyline points="9 18 15 12 9 6"></polyline></svg>
-              </div>
+              </button>
             ` : (idx < g.legs.length - 1 ? '<div class="my-3.5 border-t border-white/[0.07]"></div>' : '')}
           `;
         }).join('');
@@ -2767,6 +2800,79 @@
       renderAirportTab();
     }
 
+    const AIRPORT_LOUNGES = {
+      IAH: { pp: 'KLM Crown Lounge (Term D) · Air France Lounge (Term D) · Landrys Seafood (credit, check card)', aa: 'Admirals Club (Term A, near Gate A25)' },
+      HOU: { pp: 'No Priority Pass lounges currently at HOU', aa: 'No Admirals Club at HOU' },
+      AUS: { pp: 'No Priority Pass lounges currently at AUS', chase: 'Chase Sapphire Terrace closed permanently', aa: 'Admirals Club (Concourse West, near Gate 22)' },
+      DFW: { pp: 'The Club DFW (Term D) · Minute Suites (Terms A & D) · Be Relax Spa', chase: 'Chase Sapphire Lounge by The Club (Term D, near Gate D25)', aa: 'Admirals Club (Terminals A, B, C, D & E) + Flagship Lounge (Term D)' },
+      DAL: { pp: 'No Priority Pass lounges at DAL', aa: 'No Admirals Club at DAL' },
+      JFK: { pp: 'Air France / Korean Air / Primeclass / VIPOne / HelloSky / Virgin Atlantic (varies by terminal)', chase: 'Chase Sapphire Lounge by The Club (Term 4, near Gate A2)', aa: 'Admirals Club & Flagship Lounge (Term 8)' },
+      LGA: { pp: 'Minute Suites / Chase Sapphire (1x/yr non-Chase PP restrictions apply)', chase: 'Chase Sapphire Lounge by The Club (Term B, bridge before Gates 40–59)', aa: 'Admirals Club (Term B, Concourse B)' },
+      EWR: { pp: 'Be Relax Spa / Virgin Atlantic Clubhouse (Term A/B hours vary)', aa: 'Admirals Club (Term A, near Gate A7)' },
+      BOS: { pp: 'The Club (Term E) · Air France Lounge (Term E)', chase: 'Chase Sapphire Lounge by The Club (Term B, near Gate B40)', aa: 'Admirals Club (Term B, near Gate B4)' },
+      IAD: { pp: 'Air France-KLM (Concourse A) · British Airways (Concourse B) · Turkish Airlines (Concourse B) · Lufthansa (Concourse B)', chase: 'Etihad Lounge partner access (Concourse A)' },
+      PHL: { pp: 'Minute Suites (A-B Link)', chase: 'Chase Sapphire Lounge by The Club (Term D/E Connector)', aa: 'Admirals Club (Terminals A-West, B/C Connector & F)' },
+      PHX: { pp: 'Escape Lounge (Term 3 & Term 4)', chase: 'Chase Sapphire Lounge by The Club (Term 4, near Gate D11)', aa: 'Admirals Club (Term 4, Concourses A & B)' },
+      SAN: { pp: 'Aspire Lounge (Term 2)', chase: 'Chase Sapphire Lounge by The Club (Term 2, near Gates 46–47)', aa: 'Admirals Club (Term 2 West, near Gate 36)' },
+      LAS: { pp: 'The Club LAS (Term 1 D Gates & Term 3 E Gates)', chase: 'Chase Sapphire Lounge by The Club (Term 1, near Gate C23)', aa: 'No Admirals Club at LAS' },
+      LAX: { pp: 'Be Relax Spa / Gameway (select terminals)', chase: 'Coming Soon (Tom Bradley International Terminal)', aa: 'Admirals Club (Term 4, Term 5 & Eagle Regional) + Flagship Lounge (Term 4)' },
+      SFO: { pp: 'The Club SFO (Term 1) · Air France-KLM / China Airlines / Golden Gate (Intl A)', aa: 'Admirals Club (Term 1, Harvey Milk Concourse B)' },
+      SEA: { pp: 'The Club SEA (Concourse A & South Satellite)', chase: 'Coming Soon (SEA)', aa: 'No Admirals Club at SEA (Alaska Lounge partner)' },
+      DEN: { pp: 'No Priority Pass lounges currently at DEN', aa: 'Admirals Club (Concourse C, near Gate C32)' },
+      ORD: { pp: 'Swissport Lounge (Term 5)', aa: 'Admirals Club (Term 3: H/K, G & L Concourses) + Flagship Lounge (H/K)' },
+      MIA: { pp: 'Turkish Airlines Lounge (Concourse E & H) · Avianca VIP (Concourse J)', aa: 'Admirals Club (Concourse D, near Gates D15 & D30) + Flagship Lounge (D30)' },
+      CLT: { pp: 'The Club CLT (Concourse A)', aa: 'Admirals Club (Concourses B & C/D)' },
+      ATL: { pp: 'The Club ATL (Concourse F)', aa: 'Admirals Club (Concourse T, North)' },
+      MCO: { pp: 'The Club MCO (Term A Concourse 1 & Term B Concourse 4 · Term C)', aa: 'Admirals Club (Airside 3, Gate 55)' },
+      CDG: { pp: 'YotelAir / Extime / Primeclass / Star Alliance (varies by terminal)', aa: 'oneworld / partner lounges (Term 2A/2C/2E)' },
+      LHR: { pp: 'No1 Lounge / Club Aspire / Plaza Premium (Terminals 2, 3, 4, 5)', aa: 'Admirals Club & Flagship / oneworld Lounges (Term 3)' },
+      AMS: { pp: 'Aspire Lounge (No. 26 Schengen & No. 41 Non-Schengen)' },
+      CPH: { pp: 'Aspire Lounge / Eventyr Lounge / Carlsberg Aviator (Term 2/3)' },
+      CUN: { pp: 'Mera Business Lounge (Terminals 2, 3 & 4)' },
+      MEX: { pp: 'Grand Lounge Elite / Terraza Premier / Lounge 19 (Term 1 & Term 2)' },
+      SJU: { pp: 'The Lounge San Juan (Terminals A & C)' }
+    };
+
+    function jumpToAirportCode() {
+      const input = document.getElementById('airport-code-search');
+      const raw = (input?.value || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+      if (raw.length !== 3) {
+        showToast('Enter a 3-letter airport code (e.g. DFW)');
+        return;
+      }
+      if (!AIRPORTS[raw]) {
+        showToast(`Airport ${raw} not in directory yet`);
+        return;
+      }
+      const sel = document.getElementById('airport-switcher');
+      if (sel) {
+        if (!Array.from(sel.options).some(o => o.value === raw)) {
+          const opt = document.createElement('option');
+          opt.value = raw;
+          opt.textContent = `${raw} · ${AIRPORTS[raw].city || AIRPORTS[raw].name}`;
+          sel.appendChild(opt);
+        }
+        sel.value = raw;
+      }
+      renderAirportTab();
+    }
+
+    function openAirportLoungeQuick(code) {
+      const clean = (code || '').trim().toUpperCase();
+      if (!clean) return;
+      const sel = document.getElementById('airport-switcher');
+      if (sel) {
+        if (!Array.from(sel.options).some(o => o.value === clean)) {
+          const opt = document.createElement('option');
+          opt.value = clean;
+          opt.textContent = `${clean} · ${AIRPORTS[clean]?.city || AIRPORTS[clean]?.name || clean}`;
+          sel.appendChild(opt);
+        }
+        sel.value = clean;
+      }
+      switchTab('airport');
+    }
+
     function renderAirportTab() {
       const code = document.getElementById('airport-switcher')?.value || 'IAH';
       const info = AIRPORTS[code] || AIRPORTS.IAH;
@@ -2802,8 +2908,28 @@
         : null;
       const airportFlights = flights.filter(f => f.orig === code || f.dest === code);
       const nearbyList = window._nearbyAirports || [];
+      const nowMs = Date.now();
+      const soonAirports = [];
+      flights.filter(f => f.status === 'Active').forEach(f => {
+        const win = getFlightUtcWindow(f);
+        if (win && win.arrUtcMs > nowMs && (win.depUtcMs - nowMs) <= 48 * 3600000) {
+          if (f.orig && !soonAirports.includes(f.orig)) soonAirports.push(f.orig);
+          if (f.dest && !soonAirports.includes(f.dest)) soonAirports.push(f.dest);
+        }
+      });
 
       body.innerHTML = `
+        ${soonAirports.length ? `
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300 shrink-0">Active Trip:</span>
+            ${soonAirports.map(ap => `
+              <button type="button" onclick="openAirportLoungeQuick('${ap}')"
+                class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition ${ap === code ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40' : 'bg-[#18181B] text-white/75 border border-white/10 hover:text-white'}">
+                ✈ ${ap}
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
         <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
@@ -2832,6 +2958,54 @@
             <span class="font-bold text-white">${airportFlights.length} flight${airportFlights.length === 1 ? '' : 's'}</span>
           </div>
         </div>
+
+        ${(() => {
+          const lg = AIRPORT_LOUNGES[code] || {};
+          const ppSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(`site:prioritypass.com ${code} airport lounge`)}`;
+          const chaseUrl = 'https://account.chase.com/sapphire-airport-lounge';
+          const aaUrl = 'https://www.aa.com/i18n/travel-info/clubs/admirals-club-locations.jsp';
+          const hasSapphire = Boolean(lg.chase && !/closed|coming soon/i.test(lg.chase));
+          return `
+            <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="text-sm font-bold text-white">Lounge Access · ${code}</div>
+                <span class="text-[10px] font-semibold text-white/45 uppercase tracking-wider">Chase · AA · PP</span>
+              </div>
+
+              <div class="space-y-2 text-xs">
+                <div class="rounded-xl ${hasSapphire ? 'bg-sky-500/15 border border-sky-400/40' : 'bg-[#1C1C21]'} p-3 flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-bold text-sky-300">Chase Sapphire Lounge</span>
+                      ${hasSapphire ? '<span class="px-1.5 py-0.5 rounded bg-sky-400/20 text-sky-200 text-[9px] font-extrabold uppercase tracking-wider">★ Priority</span>' : ''}
+                    </div>
+                    <div class="text-white/75 mt-0.5">${escapeHtml(lg.chase || `No Chase Sapphire Lounge at ${code}`)}</div>
+                  </div>
+                  <a href="${chaseUrl}" target="_blank" rel="noopener noreferrer"
+                    class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-200 text-[11px] font-bold shrink-0">Lookup →</a>
+                </div>
+
+                <div class="rounded-xl bg-[#1C1C21] p-3 flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-bold text-rose-300">American Airlines Admirals Club</div>
+                    <div class="text-white/65 mt-0.5">${escapeHtml(lg.aa || `Check AA Admirals Club / partner lounges at ${code}`)}</div>
+                  </div>
+                  <a href="${aaUrl}" target="_blank" rel="noopener noreferrer"
+                    class="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-400/30 text-rose-200 text-[11px] font-bold shrink-0">Lookup →</a>
+                </div>
+
+                <div class="rounded-xl bg-[#1C1C21] p-3 flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-bold text-amber-300">Priority Pass</div>
+                    <div class="text-white/65 mt-0.5">${escapeHtml(lg.pp || `Check live Priority Pass lounges for ${code}`)}</div>
+                  </div>
+                  <a href="${ppSearchUrl}" target="_blank" rel="noopener noreferrer"
+                    class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-200 text-[11px] font-bold shrink-0">Lookup →</a>
+                </div>
+              </div>
+            </div>
+          `;
+        })()}
 
         ${terminals.length ? `
           <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-2.5">
@@ -3754,49 +3928,165 @@
               <span class="px-2.5 py-0.5 rounded-full bg-black/30 text-xs font-bold text-white">${w.rank.emoji} ${escapeHtml(w.rank.title)}</span>
             </div>
             <div class="grid grid-cols-3 gap-2 text-center">
-              <div class="rounded-xl bg-black/25 p-2.5">
+              <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'flights')" class="rounded-xl bg-black/25 hover:bg-black/40 p-2.5 transition">
                 <div class="text-xl font-extrabold text-white">${w.flights}</div>
-                <div class="text-[10px] text-white/65 uppercase">Flights</div>
-              </div>
-              <div class="rounded-xl bg-black/25 p-2.5">
+                <div class="text-[10px] text-white/65 uppercase">Flights →</div>
+              </button>
+              <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'miles')" class="rounded-xl bg-black/25 hover:bg-black/40 p-2.5 transition">
                 <div class="text-xl font-extrabold text-white">${w.totalMi.toLocaleString()}</div>
-                <div class="text-[10px] text-white/65 uppercase">Miles</div>
-              </div>
-              <div class="rounded-xl bg-black/25 p-2.5">
+                <div class="text-[10px] text-white/65 uppercase">Miles →</div>
+              </button>
+              <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'hours')" class="rounded-xl bg-black/25 hover:bg-black/40 p-2.5 transition">
                 <div class="text-xl font-extrabold text-white">${w.hours.toLocaleString()}</div>
-                <div class="text-[10px] text-white/65 uppercase">Hours</div>
-              </div>
+                <div class="text-[10px] text-white/65 uppercase">Hours →</div>
+              </button>
             </div>
-            <div class="text-xs text-white/80 text-center">Around the Earth <span class="font-bold text-white">${w.globeLaps}×</span> · <span class="font-bold text-white">${w.countriesCount}</span> countries · <span class="font-bold text-white">${w.statesCount}</span> US states</div>
+            <div class="text-xs text-white/80 text-center flex items-center justify-center gap-1.5 flex-wrap">
+              <span>Around the Earth <strong class="text-white">${w.globeLaps}×</strong> ·</span>
+              <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'countries')" class="underline decoration-white/40 hover:text-white font-bold text-white">${w.countriesCount} countries</button>
+              <span>·</span>
+              <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'states')" class="underline decoration-white/40 hover:text-white font-bold text-white">${w.statesCount} US states</button>
+            </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
-            <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] p-3">
-              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Top Airline</div>
+            <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'airlines')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
+              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Top Airline →</div>
               <div class="text-sm font-bold text-white mt-1 truncate">${w.topAirline ? escapeHtml(w.topAirline[0]) : '—'}</div>
               <div class="text-[11px] text-periwinkle">${w.topAirline ? `${w.topAirline[1]} flights` : 'No data'}</div>
-            </div>
-            <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] p-3">
-              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Top Aircraft</div>
+            </button>
+            <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'aircraft')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
+              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Top Aircraft →</div>
               <div class="text-sm font-bold text-white mt-1 truncate">${w.topAircraft ? escapeHtml(w.topAircraft[0]) : '—'}</div>
               <div class="text-[11px] text-emerald-400">${w.topAircraft ? `${w.topAircraft[1]} flights` : 'No data'}</div>
-            </div>
-            <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] p-3">
-              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Most-Flown Route</div>
+            </button>
+            <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'routes')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
+              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Most-Flown Route →</div>
               <div class="text-sm font-bold text-white mt-1 truncate">${w.topRoute ? escapeHtml(w.topRoute[0]) : '—'}</div>
               <div class="text-[11px] text-sky-400">${w.topRoute ? `${w.topRoute[1]} times` : 'No data'}</div>
-            </div>
-            <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] p-3">
-              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Longest Flight</div>
+            </button>
+            <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'longest')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
+              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Longest Flight →</div>
               <div class="text-sm font-bold text-white mt-1 truncate">${w.longest ? `${escapeHtml(w.longest.orig)} → ${escapeHtml(w.longest.dest)}` : '—'}</div>
               <div class="text-[11px] text-amber-400">${w.longest ? `${(w.longest.distanceMi || 0).toLocaleString()} mi` : 'No data'}</div>
-            </div>
+            </button>
           </div>
 
           <button type="button" onclick="copyFlightWrappedSummary('${yr}')"
             class="w-full py-3 rounded-xl bg-periwinkle hover:brightness-110 text-white text-sm font-bold transition">
             📋 Copy ${escapeHtml(label)} Recap
           </button>
+        </div>
+      `);
+    }
+
+    function openWrappedBreakdownModal(year = 'ALL', category = 'airlines') {
+      const list = getCompletedFlights(year);
+      const label = year === 'ALL' ? 'All Time' : year;
+      let title = 'Ranked Breakdown';
+      let rowsHtml = '';
+
+      if (category === 'airlines' || category === 'aircraft' || category === 'routes') {
+        title = category === 'airlines' ? 'Top Airlines' : (category === 'aircraft' ? 'Top Aircraft' : 'Most-Flown Routes');
+        const map = new Map();
+        list.forEach(f => {
+          const key = category === 'airlines'
+            ? (f.airlineName || f.airline || 'Unknown')
+            : (category === 'aircraft' ? (f.aircraft || '').trim() : `${f.orig} → ${f.dest}`);
+          if (!key) return;
+          const prev = map.get(key) || { name: key, count: 0, miles: 0 };
+          prev.count += 1;
+          prev.miles += (f.distanceMi || 0);
+          map.set(key, prev);
+        });
+        const ranked = Array.from(map.values()).sort((a, b) => b.count - a.count || b.miles - a.miles);
+        rowsHtml = ranked.map((r, i) => `
+          <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 text-xs font-extrabold ${i < 3 ? 'text-periwinkle' : 'text-white/40'}">#${i + 1}</span>
+              <span class="text-xs font-bold text-white truncate">${escapeHtml(r.name)}</span>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs font-bold text-emerald-400">${r.count} flight${r.count === 1 ? '' : 's'}</div>
+              <div class="text-[10px] text-white/45">${r.miles.toLocaleString()} mi</div>
+            </div>
+          </div>
+        `).join('') || '<p class="text-xs text-white/50">No data for this period.</p>';
+      } else if (category === 'countries') {
+        title = 'Countries Ranked';
+        const cmap = new Map();
+        list.forEach(f => {
+          [f.orig, f.dest].forEach(code => {
+            const ap = AIRPORTS[code];
+            if (!ap) return;
+            const norm = normalizeCountryInfo(ap.code, ap.country);
+            const prev = cmap.get(norm.country) || { name: norm.country, flag: norm.flag, count: 0 };
+            prev.count += 1;
+            cmap.set(norm.country, prev);
+          });
+        });
+        const ranked = Array.from(cmap.values()).sort((a, b) => b.count - a.count);
+        rowsHtml = ranked.map((c, i) => `
+          <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 text-xs font-extrabold ${i < 3 ? 'text-periwinkle' : 'text-white/40'}">#${i + 1}</span>
+              <span class="text-base">${c.flag}</span>
+              <span class="text-xs font-bold text-white truncate">${escapeHtml(c.name)}</span>
+            </div>
+            <span class="text-xs font-bold text-emerald-400 shrink-0">${c.count} visit${c.count === 1 ? '' : 's'}</span>
+          </div>
+        `).join('') || '<p class="text-xs text-white/50">No countries visited in this period.</p>';
+      } else if (category === 'states') {
+        title = 'US States Ranked';
+        const m = computeTravelMilestones(year);
+        const ranked = Object.entries(m.meta.stateVisits).sort((a, b) => b[1] - a[1]);
+        rowsHtml = ranked.map(([st, cnt], i) => `
+          <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 text-xs font-extrabold ${i < 3 ? 'text-periwinkle' : 'text-white/40'}">#${i + 1}</span>
+              <span class="text-xs font-bold text-white">${escapeHtml(st)}</span>
+            </div>
+            <span class="text-xs font-bold text-emerald-400">${cnt} visit${cnt === 1 ? '' : 's'}</span>
+          </div>
+        `).join('') || '<p class="text-xs text-white/50">No US states visited in this period.</p>';
+      } else {
+        title = category === 'hours' ? 'Longest Flights by Time' : (category === 'miles' || category === 'longest' ? 'Longest Flights by Distance' : 'Flights');
+        const sorted = [...list].sort((a, b) => {
+          if (category === 'hours') return (b.durationMin || 0) - (a.durationMin || 0);
+          if (category === 'miles' || category === 'longest') return (b.distanceMi || 0) - (a.distanceMi || 0);
+          return (b.date || '').localeCompare(a.date || '');
+        });
+        rowsHtml = sorted.map((f, i) => `
+          <button type="button" onclick="openFlightDetail('${f.id}')"
+            class="w-full rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 text-xs font-extrabold ${i < 3 ? 'text-periwinkle' : 'text-white/40'}">#${i + 1}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(f.flightNo)} · ${escapeHtml(f.orig)} → ${escapeHtml(f.dest)}</div>
+                <div class="text-[10px] text-white/50 truncate">${escapeHtml(f.date)}${f.aircraft ? ` · ${escapeHtml(f.aircraft)}` : ''}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs font-bold text-amber-400">${(f.distanceMi || 0).toLocaleString()} mi</div>
+              <div class="text-[10px] text-white/45">${Math.floor((f.durationMin || 0) / 60)}h ${(f.durationMin || 0) % 60}m</div>
+            </div>
+          </button>
+        `).join('') || '<p class="text-xs text-white/50">No flights in this period.</p>';
+      }
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="openFlightWrappedModal('${year}')" class="text-xs font-bold text-periwinkle hover:text-white transition">← ${escapeHtml(label)} Wrapped</button>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-white">${escapeHtml(title)}</h2>
+            <p class="text-xs text-white/50">${escapeHtml(label)} · Sorted highest to lowest</p>
+          </div>
+          <div class="max-h-80 overflow-y-auto no-scrollbar space-y-2">
+            ${rowsHtml}
+          </div>
         </div>
       `);
     }
@@ -3917,6 +4207,16 @@
           const dC = normalizeCountryInfo(AIRPORTS[f.dest]?.code, AIRPORTS[f.dest]?.country).country;
           return !oC || !dC || oC === dC;
         });
+      } else if (mode === 'business') {
+        title = 'Work / Business Flights';
+        items = base.filter(f => isBusinessReason(f));
+      } else if (mode === 'leisure') {
+        title = 'Leisure Flights';
+        items = base.filter(f => !isBusinessReason(f));
+      } else if (mode === 'seat-window' || mode === 'seat-middle' || mode === 'seat-aisle') {
+        const targetPos = mode === 'seat-window' ? 'Window' : (mode === 'seat-middle' ? 'Middle' : 'Aisle');
+        title = `${targetPos} Seat Flights`;
+        items = base.filter(f => inferSeatPosition(f.seat, f.seatType) === targetPos);
       } else if (mode === 'airline') {
         title = value || 'Airline';
         items = base.filter(f => (f.airlineName || f.airline || 'Unknown') === value);
@@ -3975,6 +4275,20 @@
           </div>
         </div>
       `);
+    }
+
+    function inferSeatPosition(seatStr, seatTypeStr = '') {
+      const st = String(seatTypeStr || '').trim().toLowerCase();
+      if (st.includes('window')) return 'Window';
+      if (st.includes('aisle')) return 'Aisle';
+      if (st.includes('middle')) return 'Middle';
+      const m = String(seatStr || '').trim().toUpperCase().match(/\d+\s*([A-Z])$/);
+      if (!m) return null;
+      const letter = m[1];
+      if (['A', 'F', 'K', 'L'].includes(letter)) return 'Window';
+      if (['C', 'D', 'G', 'H', 'J'].includes(letter)) return 'Aisle';
+      if (['B', 'E'].includes(letter)) return 'Middle';
+      return null;
     }
 
     function renderFlightStatsBody() {
@@ -4043,6 +4357,17 @@
       });
       const topAirlines = Object.entries(airlineCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
       const topAircraft = Object.entries(aircraftCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+
+      const bizFlights = filtered.filter(f => isBusinessReason(f));
+      const leisFlights = filtered.filter(f => !isBusinessReason(f));
+      const bizMi = bizFlights.reduce((s, f) => s + (f.distanceMi || 0), 0);
+      const leisMi = leisFlights.reduce((s, f) => s + (f.distanceMi || 0), 0);
+      const seatPosCounts = { Window: 0, Middle: 0, Aisle: 0 };
+      filtered.forEach(f => {
+        const pos = inferSeatPosition(f.seat, f.seatType);
+        if (pos) seatPosCounts[pos]++;
+      });
+      const totalSeated = seatPosCounts.Window + seatPosCounts.Middle + seatPosCounts.Aisle;
 
       document.getElementById('stats-scroll-body').innerHTML = `
         <div class="stat-card space-y-4">
@@ -4183,6 +4508,38 @@
               </div>
             </div>
           ` : `<div class="text-xs text-white/50">No flight data yet. Import your flights to generate breakdowns.</div>`}
+        </div>
+
+        <div class="stat-card space-y-3.5">
+          <div class="text-[18px] font-bold text-white">Work vs. Leisure &amp; Seats</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="openStatsDrilldown('business')" class="rounded-2xl bg-[#1D1D22] hover:bg-[#24242B] p-3 text-left transition">
+              <div class="text-xs font-bold text-amber-300">💼 Business</div>
+              <div class="text-lg font-extrabold text-white mt-0.5">${bizFlights.length} <span class="text-xs font-normal text-white/50">flights</span></div>
+              <div class="text-[11px] text-white/50">${bizMi.toLocaleString()} mi</div>
+            </button>
+            <button type="button" onclick="openStatsDrilldown('leisure')" class="rounded-2xl bg-[#1D1D22] hover:bg-[#24242B] p-3 text-left transition">
+              <div class="text-xs font-bold text-emerald-300">🏖️ Leisure</div>
+              <div class="text-lg font-extrabold text-white mt-0.5">${leisFlights.length} <span class="text-xs font-normal text-white/50">flights</span></div>
+              <div class="text-[11px] text-white/50">${leisMi.toLocaleString()} mi</div>
+            </button>
+          </div>
+          ${totalSeated ? `
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <button type="button" onclick="openStatsDrilldown('seat-window')" class="rounded-xl bg-[#1D1D22] hover:bg-[#24242B] p-2.5 text-center transition">
+                <div class="text-sm font-extrabold text-white">${Math.round((seatPosCounts.Window / totalSeated) * 100)}%</div>
+                <div class="text-[10px] text-white/55">Window (${seatPosCounts.Window})</div>
+              </button>
+              <button type="button" onclick="openStatsDrilldown('seat-middle')" class="rounded-xl bg-[#1D1D22] hover:bg-[#24242B] p-2.5 text-center transition">
+                <div class="text-sm font-extrabold text-white">${Math.round((seatPosCounts.Middle / totalSeated) * 100)}%</div>
+                <div class="text-[10px] text-white/55">Middle (${seatPosCounts.Middle})</div>
+              </button>
+              <button type="button" onclick="openStatsDrilldown('seat-aisle')" class="rounded-xl bg-[#1D1D22] hover:bg-[#24242B] p-2.5 text-center transition">
+                <div class="text-sm font-extrabold text-white">${Math.round((seatPosCounts.Aisle / totalSeated) * 100)}%</div>
+                <div class="text-[10px] text-white/55">Aisle (${seatPosCounts.Aisle})</div>
+              </button>
+            </div>
+          ` : ''}
         </div>
       `;
     }
@@ -4329,11 +4686,12 @@
               <div class="font-bold text-emerald-400 mt-0.5">${f.status}</div>
             </div>
             <label class="col-span-2 rounded-xl bg-[#1A1A1F] p-3 flex items-center justify-between cursor-pointer hover:bg-[#222229] transition">
-              <div class="flex items-center gap-2">
-                <span class="text-sm">${isBusinessReason(f) ? '💼' : '🏖️'}</span>
+              <div class="flex items-center gap-2.5">
+                <span class="text-base">${isBusinessReason(f) ? '💼' : '🏖️'}</span>
                 <div>
-                  <div class="text-white/45 text-[11px]">Trip Purpose</div>
-                  <div class="font-bold text-white">${isBusinessReason(f) ? 'Business (Work)' : 'Leisure'}</div>
+                  <div class="text-white/45 text-[11px]">Trip Purpose (Work vs. Leisure)</div>
+                  <div class="font-bold text-white">${isBusinessReason(f) ? 'Work / Business Trip' : 'Leisure Trip'}</div>
+                  <div class="text-[10px] text-white/45">Checked = Work · Unchecked = Leisure</div>
                 </div>
               </div>
               <input type="checkbox" ${isBusinessReason(f) ? 'checked' : ''} onchange="toggleFlightReason('${f.id}')"
@@ -4341,15 +4699,17 @@
             </label>
           </div>
 
-          <div class="flex items-center gap-2 pt-1">
+          <div class="flex items-center gap-2 pt-1 flex-wrap">
             <button type="button" onclick="openEditFlightForm('${f.id}')"
-              class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Edit</button>
+              class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Edit</button>
             <button type="button" onclick="openShareFlightModal('${f.id}')"
-              class="px-3.5 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-bold transition">Share</button>
-            <a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').toLowerCase()}" target="_blank"
-              class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">Live Radar</a>
+              class="px-3 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-bold transition">Share</button>
+            <a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}" target="_blank" rel="noopener noreferrer"
+              class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">FR24</a>
+            <a href="https://www.flightaware.com/live/flight/${(f.flightNo || '').replace(/\s+/g, '').toUpperCase()}" target="_blank" rel="noopener noreferrer"
+              class="flex-1 py-2.5 rounded-xl bg-sky-600/80 hover:bg-sky-600 text-center text-xs font-bold text-white transition">FlightAware</a>
             <button onclick="deleteFlight('${f.id}')"
-              class="px-3.5 py-2.5 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold">Delete</button>
+              class="px-3 py-2.5 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold">Delete</button>
           </div>
         </div>
       `);
@@ -4573,8 +4933,10 @@
           <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#1C1C22] border border-white/10 cursor-pointer">
             <input type="checkbox" name="isWorkTrip" value="1" ${isBusinessReason(preset) ? 'checked' : ''}
               class="w-4 h-4 accent-periwinkle rounded cursor-pointer" />
-            <span class="text-xs font-semibold text-white">💼 Work / Business Trip</span>
-            <span class="text-[10px] text-white/45 ml-auto">Unchecked = Leisure</span>
+            <div class="flex-1">
+              <div class="text-xs font-semibold text-white">💼 Work / Business Trip</div>
+              <div class="text-[10px] text-white/45">Checked = Work · Unchecked = Leisure</div>
+            </div>
           </label>
 
           <button type="submit" class="w-full py-3 rounded-2xl bg-periwinkle font-bold text-sm text-white">${isEdit ? 'Save Changes' : 'Add'}</button>
@@ -5811,8 +6173,8 @@
 
           <div class="px-3 py-2 rounded-xl ${inDiary ? 'bg-amber-500/15 border border-amber-400/30 text-amber-200' : 'bg-periwinkle/15 border border-periwinkle/30 text-[#B8BEFF]'} text-xs">
             ${inDiary
-              ? `Shared by <strong>${escapeHtml(item.fromDisplayName || 'Collaborator')}</strong> · This flight already exists in your diary`
-              : `Shared by <strong>${escapeHtml(item.fromDisplayName || 'Collaborator')}</strong> · Confirmation &amp; seat excluded`}
+          ? `Shared by <strong>${escapeHtml(item.fromDisplayName || 'Collaborator')}</strong> · This flight already exists in your diary`
+          : `Shared by <strong>${escapeHtml(item.fromDisplayName || 'Collaborator')}</strong> · Confirmation &amp; seat excluded`}
           </div>
 
           <div class="rounded-2xl bg-[#1A1A1F] p-4 flex items-center justify-between">
@@ -5889,9 +6251,9 @@
 
       const summaryHtml = selectedFlights.length === 1
         ? (() => {
-            const f = selectedFlights[0];
-            const cb = getCabinClassBadgeStyle(f.cabinClass);
-            return `
+          const f = selectedFlights[0];
+          const cb = getCabinClassBadgeStyle(f.cabinClass);
+          return `
               <div class="rounded-2xl bg-[#1A1A20] border border-white/[0.08] p-3.5 space-y-2">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
@@ -5904,7 +6266,7 @@
                 <div class="text-[11px] text-white/45">Confirmation number &amp; seat number will not be shared.</div>
               </div>
             `;
-          })()
+        })()
         : `
           <div class="rounded-2xl bg-[#1A1A20] border border-white/[0.08] p-3.5 space-y-2">
             <div class="text-sm font-bold text-white">${selectedFlights.length} flights selected</div>
