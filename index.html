@@ -3994,6 +3994,15 @@
         if (isBusinessReason(f)) businessCount++;
       });
 
+      let intlCount = 0;
+      let domCount = 0;
+      list.forEach(f => {
+        const oc = normalizeCountryInfo(AIRPORTS[f.orig]?.code || f.orig, AIRPORTS[f.orig]?.country).country;
+        const dc = normalizeCountryInfo(AIRPORTS[f.dest]?.code || f.dest, AIRPORTS[f.dest]?.country).country;
+        if (oc && dc && oc !== dc) intlCount++;
+        else domCount++;
+      });
+
       const sortStat = (obj) => Object.entries(obj)
         .sort((a, b) => b[1].count - a[1].count || b[1].miles - a[1].miles)
         .map(([k, v]) => [k, v.count, v.miles]);
@@ -4020,6 +4029,8 @@
         premiumCount,
         businessCount,
         leisureCount: list.length - businessCount,
+        intlCount,
+        domCount,
         uniqueAirportsCount: Object.keys(airportCounts).length,
         countries,
         countriesCount: countries.length,
@@ -4189,12 +4200,11 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '700 28px Inter, system-ui, sans-serif';
-      ctx.fillText(`🥂 ${w.premiumCount} Front-Cabin Flights   ·   💼 ${w.businessCount} Work   ·   🏖️ ${w.leisureCount} Leisure`, 540, 1505);
-      if (w.topAirport) {
-        ctx.fillStyle = 'rgba(255,255,255,0.6)';
-        ctx.font = '600 24px Inter, system-ui, sans-serif';
-        ctx.fillText(`Most Visited Hub: ${w.topAirport[0]} (${w.topAirport[1]} visits)`, 540, 1550);
-      }
+      ctx.fillText(`🥂 ${w.premiumCount} Front-Cabin   ·   💼 ${w.businessCount} Work   ·   🏖️ ${w.leisureCount} Leisure`, 540, 1500, 860);
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      ctx.font = '600 24px Inter, system-ui, sans-serif';
+      const hubPart = w.topAirport ? `   ·   📍 Hub: ${w.topAirport[0]} (${w.topAirport[1]} visits)` : '';
+      ctx.fillText(`🌐 ${w.intlCount} Intl   ·   🏠 ${w.domCount} Dom${hubPart}`, 540, 1548, 860);
 
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
       ctx.font = '800 26px Inter, system-ui, sans-serif';
@@ -4297,6 +4307,8 @@
               <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'countries')" class="underline decoration-white/40 hover:text-white font-bold text-white">${w.countriesCount} countries</button>
               <span>·</span>
               <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'states')" class="underline decoration-white/40 hover:text-white font-bold text-white">${w.statesCount} US states</button>
+              <span>·</span>
+              <span>🌐 <strong class="text-white">${w.intlCount}</strong> intl / <strong class="text-white">${w.domCount}</strong> dom</span>
             </div>
           </div>
 
