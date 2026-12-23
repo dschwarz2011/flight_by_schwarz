@@ -4391,16 +4391,10 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" id="wrapped-share-btn" onclick="shareFlightWrappedCard('${yr}')"
-              class="py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-fuchsia-600 hover:brightness-110 text-white text-sm font-bold transition">
-              📤 Share Story
-            </button>
-            <button type="button" onclick="copyFlightWrappedSummary('${yr}')"
-              class="py-3 rounded-xl bg-periwinkle hover:brightness-110 text-white text-sm font-bold transition">
-              📋 Copy Recap
-            </button>
-          </div>
+          <button type="button" id="wrapped-share-btn" onclick="shareFlightWrappedCard('${yr}')"
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-fuchsia-600 hover:brightness-110 text-white text-sm font-bold transition">
+            📤 Share Story
+          </button>
         </div>
       `);
     }
