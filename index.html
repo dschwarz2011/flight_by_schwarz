@@ -2906,48 +2906,6 @@
       if (body) body.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    const AIRPORT_LOUNGES = {
-      IAH: { pp: 'KLM Crown Lounge (Term D) · Air France Lounge (Term D) · Landrys Seafood (credit, check card)', aa: 'Admirals Club (Term A, near Gate A25)' },
-      HOU: { pp: 'No Priority Pass lounges currently at HOU', aa: 'No Admirals Club at HOU' },
-      AUS: { pp: 'No Priority Pass lounges currently at AUS', chase: 'Chase Sapphire Terrace closed permanently', aa: 'Admirals Club (Concourse West, near Gate 22)' },
-      DFW: { pp: 'The Club DFW (Term D) · Minute Suites (Terms A & D) · Be Relax Spa', chase: 'Chase Sapphire Lounge by The Club (Term D, near Gate D25)', aa: 'Admirals Club (Terminals A, B, C, D & E) + Flagship Lounge (Term D)' },
-      DAL: { pp: 'No Priority Pass lounges at DAL', aa: 'No Admirals Club at DAL' },
-      JFK: { pp: 'Air France / Korean Air / Primeclass / VIPOne / HelloSky / Virgin Atlantic (varies by terminal)', chase: 'Chase Sapphire Lounge by The Club (Term 4, near Gate A2)', aa: 'Admirals Club & Flagship Lounge (Term 8)' },
-      LGA: { pp: 'Minute Suites / Chase Sapphire (1x/yr non-Chase PP restrictions apply)', chase: 'Chase Sapphire Lounge by The Club (Term B, bridge before Gates 40–59)', aa: 'Admirals Club (Term B, Concourse B)' },
-      EWR: { pp: 'Be Relax Spa / Virgin Atlantic Clubhouse (Term A/B hours vary)', aa: 'Admirals Club (Term A, near Gate A7)' },
-      BOS: { pp: 'The Club (Term E) · Air France Lounge (Term E)', chase: 'Chase Sapphire Lounge by The Club (Term B, near Gate B40)', aa: 'Admirals Club (Term B, near Gate B4)' },
-      IAD: { pp: 'Air France-KLM (Concourse A) · British Airways (Concourse B) · Turkish Airlines (Concourse B) · Lufthansa (Concourse B)', chase: 'Etihad Lounge partner access (Concourse A)' },
-      PHL: { pp: 'Minute Suites (A-B Link)', chase: 'Chase Sapphire Lounge by The Club (Term D/E Connector)', aa: 'Admirals Club (Terminals A-West, B/C Connector & F)' },
-      PHX: { pp: 'Escape Lounge (Term 3 & Term 4)', chase: 'Chase Sapphire Lounge by The Club (Term 4, near Gate D11)', aa: 'Admirals Club (Term 4, Concourses A & B)' },
-      SAN: { pp: 'Aspire Lounge (Term 2)', chase: 'Chase Sapphire Lounge by The Club (Term 2, near Gates 46–47)', aa: 'Admirals Club (Term 2 West, near Gate 36)' },
-      LAS: { pp: 'The Club LAS (Term 1 D Gates & Term 3 E Gates)', chase: 'Chase Sapphire Lounge by The Club (Term 1, near Gate C23)', aa: 'No Admirals Club at LAS' },
-      LAX: { pp: 'Be Relax Spa / Gameway (select terminals)', chase: 'Coming Soon (Tom Bradley International Terminal)', aa: 'Admirals Club (Term 4, Term 5 & Eagle Regional) + Flagship Lounge (Term 4)' },
-      SFO: { pp: 'The Club SFO (Term 1) · Air France-KLM / China Airlines / Golden Gate (Intl A)', aa: 'Admirals Club (Term 1, Harvey Milk Concourse B)' },
-      SEA: { pp: 'The Club SEA (Concourse A & South Satellite)', chase: 'Coming Soon (SEA)', aa: 'No Admirals Club at SEA (Alaska Lounge partner)' },
-      DEN: { pp: 'No Priority Pass lounges currently at DEN', aa: 'Admirals Club (Concourse C, near Gate C32)' },
-      ORD: { pp: 'Swissport Lounge (Term 5)', aa: 'Admirals Club (Term 3: H/K, G & L Concourses) + Flagship Lounge (H/K)' },
-      MIA: { pp: 'Turkish Airlines Lounge (Concourse E & H) · Avianca VIP (Concourse J)', aa: 'Admirals Club (Concourse D, near Gates D15 & D30) + Flagship Lounge (D30)' },
-      CLT: { pp: 'The Club CLT (Concourse A)', aa: 'Admirals Club (Concourses B & C/D)' },
-      ATL: { pp: 'The Club ATL (Concourse F)', aa: 'Admirals Club (Concourse T, North)' },
-      MCO: { pp: 'The Club MCO (Term A Concourse 1 & Term B Concourse 4 · Term C)', aa: 'Admirals Club (Airside 3, Gate 55)' },
-      CDG: { pp: 'YotelAir / Extime / Primeclass / Star Alliance (varies by terminal)', aa: 'oneworld / partner lounges (Term 2A/2C/2E)' },
-      LHR: { pp: 'No1 Lounge / Club Aspire / Plaza Premium (Terminals 2, 3, 4, 5)', aa: 'Admirals Club & Flagship / oneworld Lounges (Term 3)' },
-      AMS: { pp: 'Aspire Lounge (No. 26 Schengen & No. 41 Non-Schengen)' },
-      CPH: { pp: 'Aspire Lounge / Eventyr Lounge / Carlsberg Aviator (Term 2/3)' },
-      CUN: { pp: 'Mera Business Lounge (Terminals 2, 3 & 4)' },
-      MEX: { pp: 'Grand Lounge Elite / Terraza Premier / Lounge 19 (Term 1 & Term 2)' },
-      SJU: { pp: 'The Lounge San Juan (Terminals A & C)' }
-    };
-
-    const PP_GUIDE_SLUGS = {
-      IAH: 'houston-tx-george-bush-intercontinental-iah',
-      DFW: 'dallas-dfw',
-      JFK: 'new-york-ny-jfk',
-      LHR: 'london-heathrow-lhr',
-      ORD: 'chicago-il-o-hare-intl-ord',
-      LAX: 'los-angeles-ca-lax-international'
-    };
-
     function jumpToAirportCode() {
       const input = document.getElementById('airport-code-search');
       const raw = (input?.value || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
@@ -3075,14 +3033,9 @@
         </div>
 
         ${(() => {
-          const lg = AIRPORT_LOUNGES[code] || {};
-          const ppSlug = PP_GUIDE_SLUGS[code];
-          const ppSearchUrl = ppSlug
-            ? `https://www.prioritypass.com/en/airport-guides/${ppSlug}`
-            : 'https://www.prioritypass.com/airport-lounges';
+          const ppSearchUrl = 'https://www.prioritypass.com/airport-lounges';
           const chaseUrl = 'https://account.chase.com/sapphire-airport-lounge';
           const aaUrl = 'https://www.aa.com/i18n/travel-info/clubs/admirals-club-locations.jsp';
-          const hasSapphire = Boolean(lg.chase && !/closed|coming soon/i.test(lg.chase));
           return `
             <div class="rounded-[22px] bg-[#141417] border border-white/[0.06] p-4 space-y-3">
               <div class="flex items-center justify-between">
@@ -3091,13 +3044,13 @@
               </div>
 
               <div class="space-y-2 text-xs">
-                <div class="rounded-xl ${hasSapphire ? 'bg-sky-500/15 border border-sky-400/40' : 'bg-[#1C1C21]'} p-3 flex items-start justify-between gap-2">
+                <div class="rounded-xl bg-sky-500/10 border border-sky-400/30 p-3 flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                       <span class="font-bold text-sky-300">Chase Sapphire Lounge</span>
-                      ${hasSapphire ? '<span class="px-1.5 py-0.5 rounded bg-sky-400/20 text-sky-200 text-[9px] font-extrabold uppercase tracking-wider">★ Priority</span>' : ''}
+                      <span class="px-1.5 py-0.5 rounded bg-sky-400/20 text-sky-200 text-[9px] font-extrabold uppercase tracking-wider">★ Priority</span>
                     </div>
-                    <div class="text-white/75 mt-0.5">${escapeHtml(lg.chase || `No Chase Sapphire Lounge at ${code}`)}</div>
+                    <div class="text-white/65 mt-0.5">Check live Chase Sapphire Lounge locations for ${code}</div>
                   </div>
                   <a href="${chaseUrl}" target="_blank" rel="noopener noreferrer"
                     class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-200 text-[11px] font-bold shrink-0">Lookup →</a>
@@ -3106,7 +3059,7 @@
                 <div class="rounded-xl bg-[#1C1C21] p-3 flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-bold text-rose-300">American Airlines Admirals Club</div>
-                    <div class="text-white/65 mt-0.5">${escapeHtml(lg.aa || `Check AA Admirals Club / partner lounges at ${code}`)}</div>
+                    <div class="text-white/65 mt-0.5">Check live AA Admirals Club &amp; partner lounges at ${code}</div>
                   </div>
                   <a href="${aaUrl}" target="_blank" rel="noopener noreferrer"
                     class="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-400/30 text-rose-200 text-[11px] font-bold shrink-0">Lookup →</a>
@@ -3115,9 +3068,10 @@
                 <div class="rounded-xl bg-[#1C1C21] p-3 flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-bold text-amber-300">Priority Pass</div>
-                    <div class="text-white/65 mt-0.5">${escapeHtml(lg.pp || `Check live Priority Pass lounges for ${code}`)}</div>
+                    <div class="text-white/65 mt-0.5">Open Priority Pass lounge finder (copies ${code} to clipboard)</div>
                   </div>
                   <a href="${ppSearchUrl}" target="_blank" rel="noopener noreferrer"
+                    onclick="navigator.clipboard?.writeText('${code}').catch(()=>{}); showToast('Copied ${code} for Priority Pass search');"
                     class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-200 text-[11px] font-bold shrink-0">Lookup →</a>
                 </div>
               </div>
