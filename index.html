@@ -4052,9 +4052,9 @@
         `• Flights: ${w.flights} (${w.totalMi.toLocaleString()} mi · ${w.hours.toLocaleString()} hrs · ${w.globeLaps}x Earth)`,
         `• Rank: ${w.rank.emoji} ${w.rank.title} (${w.xp.toLocaleString()} XP)`,
         `• Countries: ${w.countriesCount} · US States: ${w.statesCount}`,
-        w.topAirline ? `• Top Airline: ${w.topAirline[0]} (${w.topAirline[1]})` : null,
-        w.topRoute ? `• Top Route: ${w.topRoute[0]} (${w.topRoute[1]}x)` : null,
-        w.longest ? `• Longest Flight: ${w.longest.orig} → ${w.longest.dest} (${(w.longest.distanceMi || 0).toLocaleString()} mi)` : null
+        `• International: ${w.intlCount} · Domestic: ${w.domCount}`,
+        w.topAirlines?.length ? `• Top Airlines: ${w.topAirlines.map(a => `${a[0]} (${a[1]})`).join(', ')}` : null,
+        w.topLongest?.length ? `• Longest Flights: ${w.topLongest.map(f => `${f.orig}→${f.dest} (${(f.distanceMi || 0).toLocaleString()} mi)`).join(', ')}` : null
       ].filter(Boolean).join('\n');
 
       navigator.clipboard?.writeText(lines)
@@ -4361,24 +4361,22 @@
 
           <div class="grid grid-cols-2 gap-2.5">
             <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'airlines')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
-              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Top Airline →</div>
-              <div class="text-sm font-bold text-white mt-1 truncate">${w.topAirline ? escapeHtml(w.topAirline[0]) : '—'}</div>
-              <div class="text-[11px] text-periwinkle">${w.topAirline ? `${w.topAirline[1]} flights` : 'No data'}</div>
-            </button>
-            <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'aircraft')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
-              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Top Aircraft →</div>
-              <div class="text-sm font-bold text-white mt-1 truncate">${w.topAircraft ? escapeHtml(w.topAircraft[0]) : '—'}</div>
-              <div class="text-[11px] text-emerald-400">${w.topAircraft ? `${w.topAircraft[1]} flights` : 'No data'}</div>
-            </button>
-            <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'routes')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
-              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Most-Flown Route →</div>
-              <div class="text-sm font-bold text-white mt-1 truncate">${w.topRoute ? escapeHtml(w.topRoute[0]) : '—'}</div>
-              <div class="text-[11px] text-sky-400">${w.topRoute ? `${w.topRoute[1]} times` : 'No data'}</div>
+              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold mb-1.5">Top Airlines →</div>
+              ${(w.topAirlines && w.topAirlines.length) ? w.topAirlines.map((a, i) => `
+                <div class="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span class="font-bold text-white truncate">${i + 1}. ${escapeHtml(a[0])}</span>
+                  <span class="text-periwinkle font-semibold shrink-0">${a[1]}×</span>
+                </div>
+              `).join('') : '<div class="text-xs text-white/45">No data</div>'}
             </button>
             <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'longest')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
-              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold">Longest Flight →</div>
-              <div class="text-sm font-bold text-white mt-1 truncate">${w.longest ? `${escapeHtml(w.longest.orig)} → ${escapeHtml(w.longest.dest)}` : '—'}</div>
-              <div class="text-[11px] text-amber-400">${w.longest ? `${(w.longest.distanceMi || 0).toLocaleString()} mi` : 'No data'}</div>
+              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold mb-1.5">Longest Flights →</div>
+              ${(w.topLongest && w.topLongest.length) ? w.topLongest.map((fl, i) => `
+                <div class="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span class="font-bold text-white truncate">${i + 1}. ${escapeHtml(fl.orig)} → ${escapeHtml(fl.dest)}</span>
+                  <span class="text-amber-400 font-semibold shrink-0">${(fl.distanceMi || 0).toLocaleString()} mi</span>
+                </div>
+              `).join('') : '<div class="text-xs text-white/45">No data</div>'}
             </button>
           </div>
 
