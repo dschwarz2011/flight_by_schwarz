@@ -2252,7 +2252,7 @@
           }
         }
         renderAirportTab();
-        if (!window._nearbyLocationAttempted) {
+        if (!window._nearbyLocationAttempted && subAction !== 'keep-selection') {
           detectNearbyAirports(false);
         }
       }
@@ -2993,7 +2993,17 @@
     }
 
     function renderAirportTab() {
-      const code = document.getElementById('airport-switcher')?.value || 'IAH';
+      const selEl = document.getElementById('airport-switcher');
+      if (window._manualAirportCode && selEl && selEl.value !== window._manualAirportCode) {
+        if (!Array.from(selEl.options).some(o => o.value === window._manualAirportCode)) {
+          const opt = document.createElement('option');
+          opt.value = window._manualAirportCode;
+          opt.textContent = `${window._manualAirportCode} · ${AIRPORTS[window._manualAirportCode]?.city || AIRPORTS[window._manualAirportCode]?.name || window._manualAirportCode}`;
+          selEl.appendChild(opt);
+        }
+        selEl.value = window._manualAirportCode;
+      }
+      const code = window._manualAirportCode || selEl?.value || 'IAH';
       const info = AIRPORTS[code] || AIRPORTS.IAH;
       const body = document.getElementById('airport-scroll-body');
 
@@ -3952,32 +3962,45 @@
       const hours = Math.round(totalMin / 60);
       const globeLaps = (totalMi / 24901).toFixed(2);
 
-      const airlineCounts = {};
-      const aircraftCounts = {};
-      const routeCounts = {};
+      const airlineStats = {};
+      const aircraftStats = {};
+      const routeStats = {};
       const airportCounts = {};
       let longest = null;
       let premiumCount = 0;
       let businessCount = 0;
 
       list.forEach(f => {
+        const mi = Number(f.distanceMi || 0);
         const al = f.airlineName || f.airline || 'Unknown';
-        airlineCounts[al] = (airlineCounts[al] || 0) + 1;
+        if (!airlineStats[al]) airlineStats[al] = { count: 0, miles: 0 };
+        airlineStats[al].count += 1;
+        airlineStats[al].miles += mi;
+
         if (f.aircraft) {
-          aircraftCounts[f.aircraft] = (aircraftCounts[f.aircraft] || 0) + 1;
+          if (!aircraftStats[f.aircraft]) aircraftStats[f.aircraft] = { count: 0, miles: 0 };
+          aircraftStats[f.aircraft].count += 1;
+          aircraftStats[f.aircraft].miles += mi;
         }
         const rt = `${f.orig} → ${f.dest}`;
-        routeCounts[rt] = (routeCounts[rt] || 0) + 1;
+        if (!routeStats[rt]) routeStats[rt] = { count: 0, miles: 0 };
+        routeStats[rt].count += 1;
+        routeStats[rt].miles += mi;
+
         if (f.orig) airportCounts[f.orig] = (airportCounts[f.orig] || 0) + 1;
         if (f.dest) airportCounts[f.dest] = (airportCounts[f.dest] || 0) + 1;
-        if (!longest || (f.distanceMi || 0) > (longest.distanceMi || 0)) longest = f;
+        if (!longest || mi > (longest.distanceMi || 0)) longest = f;
         if (normalizeCabinClass(f.cabinClass) !== 'Economy') premiumCount++;
         if (isBusinessReason(f)) businessCount++;
       });
 
-      const topAirline = Object.entries(airlineCounts).sort((a, b) => b[1] - a[1])[0] || null;
-      const topAircraft = Object.entries(aircraftCounts).sort((a, b) => b[1] - a[1])[0] || null;
-      const topRoute = Object.entries(routeCounts).sort((a, b) => b[1] - a[1])[0] || null;
+      const sortStat = (obj) => Object.entries(obj)
+        .sort((a, b) => b[1].count - a[1].count || b[1].miles - a[1].miles)
+        .map(([k, v]) => [k, v.count, v.miles]);
+
+      const topAirline = sortStat(airlineStats)[0] || null;
+      const topAircraft = sortStat(aircraftStats)[0] || null;
+      const topRoute = sortStat(routeStats)[0] || null;
       const topAirport = Object.entries(airportCounts).sort((a, b) => b[1] - a[1])[0] || null;
       const countries = getVisitedCountries(year);
       const m = computeTravelMilestones(year);
@@ -4112,14 +4135,28 @@
         ctx.fillText(st.lbl, bx + 146, 718);
       });
 
-      // Globe / Countries / States / Airports bar
-      roundRect(78, 790, 924, 140, 32, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.12)');
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 30px Inter, system-ui, sans-serif';
-      ctx.fillText(`🌍 ${w.globeLaps}× Around Earth  ·  🇺🇳 ${w.countriesCount} Countries  ·  🇺🇸 ${w.statesCount} States  ·  🛫 ${w.uniqueAirportsCount} Airports`, 540, 850);
+      // Globe / Countries / States / Airports bar (4 clean columns inside box)
+      roundRect(78, 790, 924, 148, 32, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.12)');
+      const miniStats = [
+        { val: `🌍 ${w.globeLaps}×`, lbl: 'EARTH LAPS' },
+        { val: `${w.countriesCount}`, lbl: 'COUNTRIES' },
+        { val: `${w.statesCount}`, lbl: 'US STATES' },
+        { val: `${w.uniqueAirportsCount}`, lbl: 'AIRPORTS' }
+      ];
+      miniStats.forEach((ms, i) => {
+        const cx = 78 + i * 231 + 115;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 30px Inter, system-ui, sans-serif';
+        ctx.fillText(ms.val, cx, 836, 210);
+        ctx.fillStyle = 'rgba(255,255,255,0.58)';
+        ctx.font = '700 16px Inter, system-ui, sans-serif';
+        ctx.fillText(ms.lbl, cx, 864, 210);
+      });
       const flagStr = (w.countries || []).slice(0, 12).map(c => c.flag).join(' ');
-      ctx.font = '36px Inter, system-ui, sans-serif';
-      ctx.fillText(flagStr || '✈️', 540, 905);
+      ctx.textAlign = 'center';
+      ctx.font = '32px Inter, system-ui, sans-serif';
+      ctx.fillText(flagStr || '✈️', 540, 916, 860);
 
       // 2x2 Highlights
       const cards = [
