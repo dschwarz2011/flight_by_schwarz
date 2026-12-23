@@ -2929,6 +2929,15 @@
       SJU: { pp: 'The Lounge San Juan (Terminals A & C)' }
     };
 
+    const PP_GUIDE_SLUGS = {
+      IAH: 'houston-tx-george-bush-intercontinental-iah',
+      DFW: 'dallas-dfw',
+      JFK: 'new-york-ny-jfk',
+      LHR: 'london-heathrow-lhr',
+      ORD: 'chicago-il-o-hare-intl-ord',
+      LAX: 'los-angeles-ca-lax-international'
+    };
+
     function jumpToAirportCode() {
       const input = document.getElementById('airport-code-search');
       const raw = (input?.value || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
@@ -3057,7 +3066,10 @@
 
         ${(() => {
           const lg = AIRPORT_LOUNGES[code] || {};
-          const ppSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(`site:prioritypass.com ${code} airport lounge`)}`;
+          const ppSlug = PP_GUIDE_SLUGS[code];
+          const ppSearchUrl = ppSlug
+            ? `https://www.prioritypass.com/en/airport-guides/${ppSlug}`
+            : 'https://www.prioritypass.com/airport-lounges';
           const chaseUrl = 'https://account.chase.com/sapphire-airport-lounge';
           const aaUrl = 'https://www.aa.com/i18n/travel-info/clubs/admirals-club-locations.jsp';
           const hasSapphire = Boolean(lg.chase && !/closed|coming soon/i.test(lg.chase));
