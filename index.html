@@ -1915,7 +1915,7 @@
         const w = Math.min(window.innerWidth, 480);
         const h = Math.round(window.innerHeight * 0.56);
 
-        globeInstance = window.Globe()(container)
+        globeInstance = window.Globe({ rendererConfig: { preserveDrawingBuffer: true } })(container)
           .width(w)
           .height(h)
           .globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg')
@@ -3966,6 +3966,45 @@
       const m = computeTravelMilestones(year);
       const statesCount = Object.keys(m.meta.stateVisits).length;
 
+      // Busiest month calculation
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const monthMap = {};
+      list.forEach(f => {
+        const d = String(f.date || '');
+        const match = d.match(/^(\d{4})-(\d{2})/);
+        if (!match) return;
+        const ym = `${match[1]}-${match[2]}`;
+        if (!monthMap[ym]) monthMap[ym] = { key: ym, y: match[1], mIdx: parseInt(match[2], 10) - 1, count: 0, miles: 0 };
+        monthMap[ym].count += 1;
+        monthMap[ym].miles += (f.distanceMi || 0);
+      });
+      const bestMonthEntry = Object.values(monthMap).sort((a, b) => b.count - a.count || b.miles - a.miles)[0] || null;
+      const busiestMonth = bestMonthEntry ? {
+        label: year === 'ALL' ? `${monthNames[bestMonthEntry.mIdx] || ''} ${bestMonthEntry.y}`.trim() : (fullMonthNames[bestMonthEntry.mIdx] || bestMonthEntry.key),
+        count: bestMonthEntry.count,
+        miles: bestMonthEntry.miles
+      } : null;
+
+      // New countries & airports unlocked this year (compared to all prior years)
+      let newCountriesCount = 0;
+      let newAirportsCount = 0;
+      if (year !== 'ALL') {
+        const priorFlights = getCompletedFlights('ALL').filter(f => getFlightYear(f) < String(year));
+        const priorCountries = new Set();
+        const priorAirports = new Set();
+        priorFlights.forEach(f => {
+          [f.orig, f.dest].forEach(code => {
+            if (!code) return;
+            priorAirports.add(code);
+            const ap = AIRPORTS[code];
+            if (ap) priorCountries.add(normalizeCountryInfo(ap.code, ap.country).country);
+          });
+        });
+        newCountriesCount = countries.filter(c => !priorCountries.has(c.country)).length;
+        newAirportsCount = Object.keys(airportCounts).filter(code => !priorAirports.has(code)).length;
+      }
+
       return {
         year,
         flights: list.length,
@@ -3986,6 +4025,9 @@
         leisureCount: list.length - businessCount,
         intlCount,
         domCount,
+        busiestMonth,
+        newCountriesCount,
+        newAirportsCount,
         uniqueAirportsCount: Object.keys(airportCounts).length,
         countries,
         countriesCount: countries.length,
@@ -4013,7 +4055,7 @@
         .catch(() => showToast('Copy not supported in this browser'));
     }
 
-    async function renderWrappedStoryBlob(year = 'ALL') {
+    async function renderWrappedStoryBlob(year = 'ALL', format = 'story') {
       const w = buildFlightWrappedData(year);
       const cfg = getProfileConfig();
       const av = getAvatarAssets();
@@ -4030,6 +4072,22 @@
       grad.addColorStop(1, '#3B0764');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
+
+      // Live 3D globe route snapshot backdrop (subtle, translucent)
+      try {
+        const r = globeInstance?.renderer?.();
+        if (r && r.domElement && r.domElement.width > 0 && r.domElement.height > 0) {
+          if (typeof globeInstance.scene === 'function' && typeof globeInstance.camera === 'function') {
+            r.render(globeInstance.scene(), globeInstance.camera());
+          }
+          ctx.save();
+          ctx.globalAlpha = 0.24;
+          const gW = 760;
+          const gH = Math.round((r.domElement.height / r.domElement.width) * gW);
+          ctx.drawImage(r.domElement, (1080 - gW) / 2, 105, gW, gH);
+          ctx.restore();
+        }
+      } catch (_) {}
 
       // Subtle orbital arcs
       ctx.strokeStyle = 'rgba(165, 171, 255, 0.12)';
@@ -4262,29 +4320,101 @@
         });
       }
 
+      // Peak Month & New This Year pill
+      const peakPart = w.busiestMonth ? `🔥 Peak: ${w.busiestMonth.label} (${w.busiestMonth.count} flights)` : '';
+      const newPart = (year !== 'ALL' && (w.newCountriesCount > 0 || w.newAirportsCount > 0))
+        ? `🆕 ${w.newCountriesCount} New ${w.newCountriesCount === 1 ? 'Country' : 'Countries'} · ${w.newAirportsCount} New Airports`
+        : '';
+      const highlightBanner = [peakPart, newPart].filter(Boolean).join('   ·   ');
+      if (highlightBanner) {
+        roundRect(78, 1510, 924, 54, 24, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.10)');
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255,255,255,0.90)';
+        ctx.font = '700 23px Inter, system-ui, sans-serif';
+        ctx.fillText(highlightBanner, 540, 1545, 860);
+      }
+
       // Branding positioned above Instagram Stories comment/reply bar
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(255,255,255,0.70)';
       ctx.font = '800 28px Inter, system-ui, sans-serif';
-      ctx.fillText('FLIGHT BY SCHWARZ', 540, 1560);
+      ctx.fillText('FLIGHT BY SCHWARZ', 540, 1612);
       ctx.fillStyle = 'rgba(255,255,255,0.46)';
       ctx.font = '600 23px Inter, system-ui, sans-serif';
-      ctx.fillText('dschwarz2011.github.io/flight_by_schwarz', 540, 1598);
+      ctx.fillText('dschwarz2011.github.io/flight_by_schwarz', 540, 1648);
+
+      if (format === 'post') {
+        const postCanvas = document.createElement('canvas');
+        postCanvas.width = 1080;
+        postCanvas.height = 1350;
+        const pctx = postCanvas.getContext('2d');
+        const pgrad = pctx.createLinearGradient(0, 0, 1080, 1350);
+        pgrad.addColorStop(0, '#0D0E1D');
+        pgrad.addColorStop(0.45, '#1E1B4B');
+        pgrad.addColorStop(1, '#3B0764');
+        pctx.fillStyle = pgrad;
+        pctx.fillRect(0, 0, 1080, 1350);
+        const scaledW = Math.round(1080 * (1350 / 1920));
+        pctx.drawImage(canvas, Math.round((1080 - scaledW) / 2), 0, scaledW, 1350);
+        return new Promise(resolve => postCanvas.toBlob(resolve, 'image/png'));
+      }
 
       return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    }
+
+    window._wrappedFormat = 'story';
+
+    function setWrappedFormat(year, fmt) {
+      window._wrappedFormat = fmt === 'post' ? 'post' : 'story';
+      const sBtn = document.getElementById('wrapped-fmt-story');
+      const pBtn = document.getElementById('wrapped-fmt-post');
+      if (sBtn) sBtn.className = `px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${window._wrappedFormat === 'story' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/60 border border-white/10'}`;
+      if (pBtn) pBtn.className = `px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${window._wrappedFormat === 'post' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/60 border border-white/10'}`;
+      const wrap = document.getElementById('wrapped-preview-wrap');
+      if (wrap && !wrap.classList.contains('hidden')) {
+        previewFlightWrappedCard(year, true);
+      }
+    }
+
+    async function previewFlightWrappedCard(year = 'ALL', forceOpen = false) {
+      const wrap = document.getElementById('wrapped-preview-wrap');
+      const img = document.getElementById('wrapped-preview-img');
+      const btn = document.getElementById('wrapped-preview-btn');
+      if (!wrap || !img) return;
+      if (!forceOpen && !wrap.classList.contains('hidden')) {
+        wrap.classList.add('hidden');
+        if (btn) btn.textContent = '👁️ Preview';
+        return;
+      }
+      wrap.classList.remove('hidden');
+      if (btn) btn.textContent = '🔄 Rendering...';
+      try {
+        const blob = await renderWrappedStoryBlob(year, window._wrappedFormat || 'story');
+        if (blob) {
+          if (img.dataset.objUrl) URL.revokeObjectURL(img.dataset.objUrl);
+          const url = URL.createObjectURL(blob);
+          img.dataset.objUrl = url;
+          img.src = url;
+        }
+        if (btn) btn.textContent = '🙈 Hide Preview';
+      } catch (err) {
+        if (btn) btn.textContent = '👁️ Preview';
+        showToast(err.message || 'Could not render preview');
+      }
     }
 
     async function shareFlightWrappedCard(year = 'ALL') {
       const btn = document.getElementById('wrapped-share-btn');
       if (btn) {
         btn.disabled = true;
-        btn.textContent = 'Generating Story Card...';
+        btn.textContent = 'Generating Card...';
       }
       try {
-        const blob = await renderWrappedStoryBlob(year);
+        const fmt = window._wrappedFormat || 'story';
+        const blob = await renderWrappedStoryBlob(year, fmt);
         if (!blob) throw new Error('Could not generate story image');
         const label = year === 'ALL' ? 'all-time' : year;
-        const filename = `flight-wrapped-${label}.png`;
+        const filename = `flight-wrapped-${label}-${fmt}.png`;
         const file = new File([blob], filename, { type: 'image/png' });
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -4368,6 +4498,12 @@
               <span>·</span>
               <span>🌐 <strong class="text-white">${w.intlCount}</strong> intl / <strong class="text-white">${w.domCount}</strong> dom</span>
             </div>
+            ${(w.busiestMonth || (yr !== 'ALL' && (w.newCountriesCount > 0 || w.newAirportsCount > 0))) ? `
+              <div class="pt-1 border-t border-white/10 text-[11px] text-white/85 text-center flex items-center justify-center gap-2 flex-wrap">
+                ${w.busiestMonth ? `<span>🔥 Peak: <strong class="text-white">${escapeHtml(w.busiestMonth.label)}</strong> (${w.busiestMonth.count} flights)</span>` : ''}
+                ${(yr !== 'ALL' && (w.newCountriesCount > 0 || w.newAirportsCount > 0)) ? `<span>🆕 <strong class="text-emerald-300">${w.newCountriesCount}</strong> new ${w.newCountriesCount === 1 ? 'country' : 'countries'} · <strong class="text-sky-300">${w.newAirportsCount}</strong> new airports</span>` : ''}
+              </div>
+            ` : ''}
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
@@ -4389,6 +4525,40 @@
                 </div>
               `).join('') : '<div class="text-xs text-white/45">No data</div>'}
             </button>
+            <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'domesticAirports')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
+              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold mb-1.5">Top Domestic Airports →</div>
+              ${(w.topDomesticAirports && w.topDomesticAirports.length) ? w.topDomesticAirports.map(([code, cnt], i) => `
+                <div class="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span class="font-bold text-white truncate">${i + 1}. ${escapeHtml(code)}</span>
+                  <span class="text-emerald-400 font-semibold shrink-0">${cnt} visits</span>
+                </div>
+              `).join('') : '<div class="text-xs text-white/45">None yet</div>'}
+            </button>
+            <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'intlAirports')" class="text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] p-3 transition">
+              <div class="text-[10px] uppercase tracking-wider text-white/45 font-bold mb-1.5">Top Intl Airports →</div>
+              ${(w.topInternationalAirports && w.topInternationalAirports.length) ? w.topInternationalAirports.map(([code, cnt], i) => `
+                <div class="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span class="font-bold text-white truncate">${i + 1}. ${escapeHtml(code)}</span>
+                  <span class="text-sky-400 font-semibold shrink-0">${cnt} visits</span>
+                </div>
+              `).join('') : '<div class="text-xs text-white/45">None yet</div>'}
+            </button>
+          </div>
+
+          <div class="rounded-xl bg-[#141418] border border-white/[0.06] p-2.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="wrapped-fmt-story" onclick="setWrappedFormat('${yr}', 'story')"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${(window._wrappedFormat || 'story') === 'story' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/60 border border-white/10'}">9:16 Story</button>
+                <button type="button" id="wrapped-fmt-post" onclick="setWrappedFormat('${yr}', 'post')"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${window._wrappedFormat === 'post' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/60 border border-white/10'}">4:5 Post</button>
+              </div>
+              <button type="button" id="wrapped-preview-btn" onclick="previewFlightWrappedCard('${yr}')"
+                class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white text-[11px] font-bold transition">👁️ Preview</button>
+            </div>
+            <div id="wrapped-preview-wrap" class="hidden">
+              <img id="wrapped-preview-img" alt="Wrapped Card Preview" class="w-full max-h-[380px] object-contain rounded-xl border border-white/10 bg-black/40" />
+            </div>
           </div>
 
           <button type="button" id="wrapped-share-btn" onclick="shareFlightWrappedCard('${yr}')"
@@ -4455,6 +4625,30 @@
             <span class="text-xs font-bold text-emerald-400 shrink-0">${c.count} visit${c.count === 1 ? '' : 's'}</span>
           </div>
         `).join('') || '<p class="text-xs text-white/50">No countries visited in this period.</p>';
+      } else if (category === 'domesticAirports' || category === 'intlAirports') {
+        const isDom = category === 'domesticAirports';
+        title = isDom ? 'Domestic Airports Ranked' : 'International Airports Ranked';
+        const amap = new Map();
+        list.forEach(f => {
+          [f.orig, f.dest].forEach(code => {
+            if (!code) return;
+            const c = normalizeCountryInfo(AIRPORTS[code]?.code, AIRPORTS[code]?.country).country;
+            if (isDom ? c !== 'United States' : (!c || c === 'United States')) return;
+            const prev = amap.get(code) || { code, city: AIRPORTS[code]?.city || '', count: 0 };
+            prev.count += 1;
+            amap.set(code, prev);
+          });
+        });
+        const ranked = Array.from(amap.values()).sort((a, b) => b.count - a.count);
+        rowsHtml = ranked.map((a, i) => `
+          <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 text-xs font-extrabold ${i < 3 ? 'text-periwinkle' : 'text-white/40'}">#${i + 1}</span>
+              <span class="text-xs font-bold text-white truncate">${escapeHtml(a.code)}${a.city ? ` · ${escapeHtml(a.city)}` : ''}</span>
+            </div>
+            <span class="text-xs font-bold ${isDom ? 'text-emerald-400' : 'text-sky-400'} shrink-0">${a.count} visit${a.count === 1 ? '' : 's'}</span>
+          </div>
+        `).join('') || '<p class="text-xs text-white/50">No airports visited in this period.</p>';
       } else if (category === 'states') {
         title = 'US States Ranked';
         const m = computeTravelMilestones(year);
