@@ -4,8 +4,8 @@
   "description": "Personal 3D globe flight logbook, stats tracker, and multi-format importer.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#0D1024",
+  "theme_color": "#0D1024",
   "orientation": "portrait",
   "icons": [
     {
