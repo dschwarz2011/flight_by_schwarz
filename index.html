@@ -1909,23 +1909,12 @@
           .pointColor(() => '#EF4444')
           .pointAltitude(0.01)
           .pointRadius(0.35)
-          .labelsData([
-            { lat: 56, lng: -106, text: 'Canada' },
-            { lat: 41, lng: -100, text: 'NORTH AMERICA' },
-            { lat: 23, lng: -102, text: 'Mexico' },
-            { lat: 21.5, lng: -79, text: 'Cuba' },
-            { lat: 7, lng: -66, text: 'Venezuela' },
-            { lat: 4, lng: -73, text: 'Colombia' },
-            { lat: -10, lng: -75, text: 'Peru' },
-            { lat: -12, lng: -53, text: 'Brazil' },
-            { lat: -18, lng: -60, text: 'SOUTH AMERICA' },
-            { lat: 49, lng: 12, text: 'EUROPE' },
-            { lat: 72, lng: -42, text: 'Greenland' }
-          ])
+          .labelsData([])
           .labelText('text')
-          .labelSize(1.25)
+          .labelSize(d => d.size || 0.7)
           .labelDotRadius(0)
-          .labelColor(() => 'rgba(255,255,255,0.88)')
+          .labelColor(d => d.color || 'rgba(255,255,255,0.92)')
+          .labelAltitude(0.015)
           .labelResolution(3);
 
         if (typeof globeInstance.globeTileEngineUrl === 'function') {
@@ -1951,29 +1940,91 @@
         controls.autoRotate = false;
 
         let lastZoomAlt = 1.95;
+        let lastPanLat = 25;
+        let lastPanLng = -88;
         function applyZoomGlobeStyle() {
           if (!globeInstance) return;
-          const alt = globeInstance.pointOfView()?.altitude ?? 1.95;
+          const pov = globeInstance.pointOfView() || {};
+          const alt = pov.altitude ?? 1.95;
+          const camLat = pov.lat ?? 25;
+          const camLng = pov.lng ?? -88;
           const t = Math.max(0, Math.min(1, (alt - 0.35) / 1.0));
-          const ptAlpha = (0.18 + t * 0.74).toFixed(2);
+          const ptAlpha = +(0.18 + t * 0.74).toFixed(2);
           const radius = +(0.08 + t * 0.27).toFixed(3);
           const pAlt = +(0.002 + t * 0.008).toFixed(4);
           const arcAlpha = (0.15 + t * 0.80).toFixed(2);
           const arcW = +(0.18 + t * 0.47).toFixed(2);
+
+          const pts = window._globePointsList || [];
+          let focusedCode = null;
+          let focusedPt = null;
+          if (alt <= 1.25 && pts.length) {
+            let bestDist = Infinity;
+            for (const p of pts) {
+              const d = haversineMiles(camLat, camLng, p.lat, p.lng);
+              if (d < bestDist) {
+                bestDist = d;
+                focusedPt = p;
+              }
+            }
+            if (focusedPt && bestDist <= 450) {
+              focusedCode = focusedPt.name;
+            } else {
+              focusedPt = null;
+            }
+          }
+
           globeInstance
-            .pointColor(() => `rgba(239, 68, 68, ${ptAlpha})`)
+            .pointColor(p => {
+              if (focusedPt && p.name !== focusedCode) {
+                const nearFocused = haversineMiles(focusedPt.lat, focusedPt.lng, p.lat, p.lng) <= 350;
+                if (nearFocused) return 'rgba(239, 68, 68, 0.14)';
+              }
+              if (focusedCode && p.name === focusedCode) {
+                return `rgba(239, 68, 68, ${Math.max(ptAlpha, 0.55).toFixed(2)})`;
+              }
+              return `rgba(239, 68, 68, ${ptAlpha})`;
+            })
             .pointRadius(radius)
             .pointAltitude(pAlt)
             .arcColor(d => d.isActive
               ? [`rgba(56, 189, 248, ${arcAlpha})`, `rgba(168, 85, 247, ${arcAlpha})`]
               : [`rgba(168, 85, 247, ${arcAlpha})`, `rgba(236, 72, 153, ${arcAlpha})`])
             .arcStroke(arcW);
+
+          if (alt <= 1.25 && pts.length) {
+            const baseSize = Math.max(0.32, Math.min(0.95, alt * 0.72));
+            const labelData = pts.map(p => {
+              const isFocused = focusedCode && p.name === focusedCode;
+              const isNearDimmed = focusedPt && !isFocused && haversineMiles(focusedPt.lat, focusedPt.lng, p.lat, p.lng) <= 350;
+              const city = AIRPORTS[p.name]?.city || '';
+              const text = (alt <= 0.65 && city && !isNearDimmed) ? `${p.name} · ${city}` : p.name;
+              return {
+                lat: p.lat,
+                lng: p.lng,
+                text,
+                size: isFocused ? +(baseSize * 1.2).toFixed(2) : (isNearDimmed ? +(baseSize * 0.85).toFixed(2) : +baseSize.toFixed(2)),
+                color: isFocused ? 'rgba(255, 255, 255, 0.98)' : (isNearDimmed ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.86)')
+              };
+            });
+            globeInstance.labelsData(labelData);
+          } else {
+            globeInstance.labelsData([]);
+          }
         }
+        window._applyZoomGlobeStyle = applyZoomGlobeStyle;
         applyZoomGlobeStyle();
         controls.addEventListener('change', () => {
-          const alt = globeInstance?.pointOfView()?.altitude ?? 1.95;
-          if (Math.abs(alt - lastZoomAlt) >= 0.06) {
+          const pov = globeInstance?.pointOfView() || {};
+          const alt = pov.altitude ?? 1.95;
+          const camLat = pov.lat ?? 25;
+          const camLng = pov.lng ?? -88;
+          const altChanged = Math.abs(alt - lastZoomAlt) >= 0.06;
+          const panChanged = alt <= 1.25 && (Math.abs(camLat - lastPanLat) >= 1.5 || Math.abs(camLng - lastPanLng) >= 1.5);
+          if (altChanged || panChanged) {
             lastZoomAlt = alt;
+            lastPanLat = camLat;
+            lastPanLng = camLng;
             applyZoomGlobeStyle();
           }
         });
@@ -2039,8 +2090,13 @@
         pointsMap.set(f.dest, { lat: d.lat, lng: d.lon, name: f.dest });
       });
 
+      const pointsList = Array.from(pointsMap.values());
+      window._globePointsList = pointsList;
       globeInstance.arcsData(arcs);
-      globeInstance.pointsData(Array.from(pointsMap.values()));
+      globeInstance.pointsData(pointsList);
+      if (typeof window._applyZoomGlobeStyle === 'function') {
+        window._applyZoomGlobeStyle();
+      }
     }
 
     const sheet = document.getElementById('bottom-sheet');
