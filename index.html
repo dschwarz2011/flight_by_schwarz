@@ -4119,31 +4119,26 @@
         });
         ctx.save();
         ctx.beginPath();
-        ctx.arc(540, 190, 80, 0, Math.PI * 2);
+        ctx.arc(540, 205, 80, 0, Math.PI * 2);
         ctx.closePath();
         ctx.clip();
-        ctx.drawImage(img, 460, 110, 160, 160);
+        ctx.drawImage(img, 460, 125, 160, 160);
         ctx.restore();
         ctx.strokeStyle = 'rgba(110, 117, 247, 0.85)';
         ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.arc(540, 190, 82, 0, Math.PI * 2);
+        ctx.arc(540, 205, 82, 0, Math.PI * 2);
         ctx.stroke();
       } catch (_) {}
 
       ctx.textAlign = 'center';
       ctx.fillStyle = '#A5ABFF';
       ctx.font = '700 28px Inter, system-ui, sans-serif';
-      ctx.fillText(`✨ ${label} FLIGHT WRAPPED`, 540, 318);
+      ctx.fillText(`✨ ${label} FLIGHT WRAPPED`, 540, 342);
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '800 58px Inter, system-ui, sans-serif';
-      ctx.fillText(cfg.name, 540, 384);
-
-      roundRect(250, 410, 580, 52, 26, 'rgba(0,0,0,0.35)', 'rgba(255,255,255,0.16)');
-      ctx.fillStyle = '#E0E7FF';
-      ctx.font = '700 26px Inter, system-ui, sans-serif';
-      ctx.fillText(`${w.rank.emoji} ${w.rank.title} · ${w.xp.toLocaleString()} XP`, 540, 445, 540);
+      ctx.fillText(cfg.name, 540, 416);
 
       // Hero 3 stats
       const heroStats = [
