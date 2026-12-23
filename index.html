@@ -4012,7 +4012,17 @@
       const topAircraft = sortStat(aircraftStats)[0] || null;
       const topRoute = sortStat(routeStats)[0] || null;
       const topLongest = [...list].sort((a, b) => (b.distanceMi || 0) - (a.distanceMi || 0)).slice(0, 3);
-      const topAirport = Object.entries(airportCounts).sort((a, b) => b[1] - a[1])[0] || null;
+      const sortedAirports = Object.entries(airportCounts).sort((a, b) => b[1] - a[1]);
+      const topAirport = sortedAirports[0] || null;
+      const topDomesticAirports = sortedAirports
+        .filter(([code]) => normalizeCountryInfo(AIRPORTS[code]?.code, AIRPORTS[code]?.country).country === 'United States')
+        .slice(0, 3);
+      const topInternationalAirports = sortedAirports
+        .filter(([code]) => {
+          const c = normalizeCountryInfo(AIRPORTS[code]?.code, AIRPORTS[code]?.country).country;
+          return c && c !== 'United States';
+        })
+        .slice(0, 3);
       const countries = getVisitedCountries(year);
       const m = computeTravelMilestones(year);
       const statesCount = Object.keys(m.meta.stateVisits).length;
@@ -4028,6 +4038,8 @@
         topAircraft,
         topRoute,
         topAirport,
+        topDomesticAirports,
+        topInternationalAirports,
         longest,
         topLongest,
         premiumCount,
@@ -4107,31 +4119,31 @@
         });
         ctx.save();
         ctx.beginPath();
-        ctx.arc(540, 210, 84, 0, Math.PI * 2);
+        ctx.arc(540, 190, 80, 0, Math.PI * 2);
         ctx.closePath();
         ctx.clip();
-        ctx.drawImage(img, 456, 126, 168, 168);
+        ctx.drawImage(img, 460, 110, 160, 160);
         ctx.restore();
         ctx.strokeStyle = 'rgba(110, 117, 247, 0.85)';
         ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.arc(540, 210, 86, 0, Math.PI * 2);
+        ctx.arc(540, 190, 82, 0, Math.PI * 2);
         ctx.stroke();
       } catch (_) {}
 
       ctx.textAlign = 'center';
       ctx.fillStyle = '#A5ABFF';
-      ctx.font = '700 30px Inter, system-ui, sans-serif';
-      ctx.fillText(`✨ ${label} FLIGHT WRAPPED`, 540, 345);
+      ctx.font = '700 28px Inter, system-ui, sans-serif';
+      ctx.fillText(`✨ ${label} FLIGHT WRAPPED`, 540, 318);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 60px Inter, system-ui, sans-serif';
-      ctx.fillText(cfg.name, 540, 414);
+      ctx.font = '800 58px Inter, system-ui, sans-serif';
+      ctx.fillText(cfg.name, 540, 384);
 
-      roundRect(250, 444, 580, 56, 28, 'rgba(0,0,0,0.35)', 'rgba(255,255,255,0.16)');
+      roundRect(250, 410, 580, 52, 26, 'rgba(0,0,0,0.35)', 'rgba(255,255,255,0.16)');
       ctx.fillStyle = '#E0E7FF';
-      ctx.font = '700 27px Inter, system-ui, sans-serif';
-      ctx.fillText(`${w.rank.emoji} ${w.rank.title} · ${w.xp.toLocaleString()} XP`, 540, 481, 540);
+      ctx.font = '700 26px Inter, system-ui, sans-serif';
+      ctx.fillText(`${w.rank.emoji} ${w.rank.title} · ${w.xp.toLocaleString()} XP`, 540, 445, 540);
 
       // Hero 3 stats
       const heroStats = [
@@ -4141,17 +4153,17 @@
       ];
       heroStats.forEach((st, i) => {
         const bx = 78 + i * 316;
-        roundRect(bx, 530, 292, 185, 32, 'rgba(0,0,0,0.36)', 'rgba(255,255,255,0.12)');
+        roundRect(bx, 486, 292, 170, 30, 'rgba(0,0,0,0.36)', 'rgba(255,255,255,0.12)');
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = '800 62px Inter, system-ui, sans-serif';
-        ctx.fillText(st.val, bx + 146, 630, 260);
+        ctx.font = '800 60px Inter, system-ui, sans-serif';
+        ctx.fillText(st.val, bx + 146, 578, 260);
         ctx.fillStyle = 'rgba(255,255,255,0.68)';
-        ctx.font = '700 23px Inter, system-ui, sans-serif';
-        ctx.fillText(st.lbl, bx + 146, 682, 260);
+        ctx.font = '700 22px Inter, system-ui, sans-serif';
+        ctx.fillText(st.lbl, bx + 146, 628, 260);
       });
 
       // Globe / Countries / States / Airports bar (bigger text, 4 clean columns)
-      roundRect(78, 740, 924, 128, 30, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.12)');
+      roundRect(78, 678, 924, 118, 28, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.12)');
       const miniStats = [
         { val: `🌍 ${w.globeLaps}×`, lbl: 'EARTH LAPS' },
         { val: `${w.countriesCount}`, lbl: 'COUNTRIES' },
@@ -4163,102 +4175,173 @@
         ctx.textAlign = 'center';
         ctx.fillStyle = '#FFFFFF';
         ctx.font = '800 38px Inter, system-ui, sans-serif';
-        ctx.fillText(ms.val, cx, 796, 210);
+        ctx.fillText(ms.val, cx, 730, 210);
         ctx.fillStyle = 'rgba(255,255,255,0.62)';
         ctx.font = '700 18px Inter, system-ui, sans-serif';
-        ctx.fillText(ms.lbl, cx, 836, 210);
+        ctx.fillText(ms.lbl, cx, 768, 210);
       });
 
-      // Dedicated Flags section
-      roundRect(78, 890, 924, 76, 26, 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.10)');
+      // Dedicated Flags section (all flags auto-scaled to fit box width)
+      roundRect(78, 816, 924, 76, 26, 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.10)');
       const allFlags = (w.countries || []).map(c => c.flag).filter(Boolean);
-      const shownFlags = allFlags.slice(0, 14).join(' ');
-      const extraFlags = allFlags.length > 14 ? ` +${allFlags.length - 14}` : '';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '38px Inter, system-ui, sans-serif';
-      ctx.fillText((shownFlags + extraFlags) || '✈️', 540, 941, 860);
+      if (allFlags.length === 0) {
+        ctx.font = '38px Inter, system-ui, sans-serif';
+        ctx.fillText('✈️', 540, 867);
+      } else {
+        const maxFlagW = 860;
+        let flagFont = 40;
+        const fullFlagStr = allFlags.join(' ');
+        ctx.font = `${flagFont}px Inter, system-ui, sans-serif`;
+        while (ctx.measureText(fullFlagStr).width > maxFlagW && flagFont > 24) {
+          flagFont -= 2;
+          ctx.font = `${flagFont}px Inter, system-ui, sans-serif`;
+        }
+        if (ctx.measureText(fullFlagStr).width <= maxFlagW) {
+          ctx.fillText(fullFlagStr, 540, 854 + flagFont * 0.35);
+        } else {
+          const mid = Math.ceil(allFlags.length / 2);
+          const line1 = allFlags.slice(0, mid).join(' ');
+          const line2 = allFlags.slice(mid).join(' ');
+          let twoLineFont = 26;
+          ctx.font = `${twoLineFont}px Inter, system-ui, sans-serif`;
+          while ((ctx.measureText(line1).width > maxFlagW || ctx.measureText(line2).width > maxFlagW) && twoLineFont > 14) {
+            twoLineFont -= 2;
+            ctx.font = `${twoLineFont}px Inter, system-ui, sans-serif`;
+          }
+          ctx.fillText(line1, 540, 845);
+          ctx.fillText(line2, 540, 876);
+        }
+      }
 
       // Dedicated International vs Domestic section
-      roundRect(78, 988, 924, 88, 28, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.12)');
+      roundRect(78, 912, 924, 80, 26, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.12)');
       ctx.textAlign = 'center';
       ctx.fillStyle = '#38BDF8';
       ctx.font = '800 32px Inter, system-ui, sans-serif';
-      ctx.fillText(`🌐 ${w.intlCount} INTERNATIONAL`, 310, 1043, 410);
+      ctx.fillText(`🌐 ${w.intlCount} INTERNATIONAL`, 310, 963, 410);
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
-      ctx.fillRect(540, 1008, 2, 48);
+      ctx.fillRect(540, 930, 2, 44);
       ctx.fillStyle = '#34D399';
       ctx.font = '800 32px Inter, system-ui, sans-serif';
-      ctx.fillText(`🏠 ${w.domCount} DOMESTIC`, 770, 1043, 410);
+      ctx.fillText(`🏠 ${w.domCount} DOMESTIC`, 770, 963, 410);
 
       // Top 3 Airlines & Top 3 Longest Flights (side by side)
       const airlinesTop3 = (w.topAirlines || []).slice(0, 3);
       const longestTop3 = (w.topLongest || []).slice(0, 3);
 
-      roundRect(78, 1100, 450, 290, 32, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.10)');
+      roundRect(78, 1012, 450, 230, 28, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.10)');
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(255,255,255,0.58)';
-      ctx.font = '700 22px Inter, system-ui, sans-serif';
-      ctx.fillText('TOP AIRLINES', 112, 1148);
+      ctx.font = '700 20px Inter, system-ui, sans-serif';
+      ctx.fillText('TOP AIRLINES', 110, 1054);
       if (airlinesTop3.length === 0) {
         ctx.fillStyle = 'rgba(255,255,255,0.5)';
-        ctx.font = '700 28px Inter, system-ui, sans-serif';
-        ctx.fillText('No data', 112, 1220);
+        ctx.font = '700 26px Inter, system-ui, sans-serif';
+        ctx.fillText('No data', 110, 1120);
       } else {
         airlinesTop3.forEach((al, idx) => {
-          const ry = 1206 + idx * 66;
+          const ry = 1108 + idx * 54;
           const name = al[0].length > 15 ? al[0].slice(0, 14) + '…' : al[0];
           ctx.textAlign = 'left';
           ctx.fillStyle = '#FFFFFF';
-          ctx.font = '800 28px Inter, system-ui, sans-serif';
-          ctx.fillText(`${idx + 1}. ${name}`, 112, ry, 275);
+          ctx.font = '800 27px Inter, system-ui, sans-serif';
+          ctx.fillText(`${idx + 1}. ${name}`, 110, ry, 275);
           ctx.textAlign = 'right';
           ctx.fillStyle = '#A5ABFF';
-          ctx.font = '700 24px Inter, system-ui, sans-serif';
-          ctx.fillText(`${al[1]}x`, 494, ry, 95);
+          ctx.font = '700 23px Inter, system-ui, sans-serif';
+          ctx.fillText(`${al[1]}×`, 496, ry, 95);
         });
       }
 
-      roundRect(552, 1100, 450, 290, 32, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.10)');
+      roundRect(552, 1012, 450, 230, 28, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.10)');
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(255,255,255,0.58)';
-      ctx.font = '700 22px Inter, system-ui, sans-serif';
-      ctx.fillText('LONGEST FLIGHTS', 586, 1148);
+      ctx.font = '700 20px Inter, system-ui, sans-serif';
+      ctx.fillText('LONGEST FLIGHTS', 584, 1054);
       if (longestTop3.length === 0) {
         ctx.fillStyle = 'rgba(255,255,255,0.5)';
-        ctx.font = '700 28px Inter, system-ui, sans-serif';
-        ctx.fillText('No data', 586, 1220);
+        ctx.font = '700 26px Inter, system-ui, sans-serif';
+        ctx.fillText('No data', 584, 1120);
       } else {
         longestTop3.forEach((fl, idx) => {
-          const ry = 1206 + idx * 66;
+          const ry = 1108 + idx * 54;
           ctx.textAlign = 'left';
           ctx.fillStyle = '#FFFFFF';
-          ctx.font = '800 28px Inter, system-ui, sans-serif';
-          ctx.fillText(`${idx + 1}. ${fl.orig} → ${fl.dest}`, 586, ry, 240);
+          ctx.font = '800 27px Inter, system-ui, sans-serif';
+          ctx.fillText(`${idx + 1}. ${fl.orig} → ${fl.dest}`, 584, ry, 240);
           ctx.textAlign = 'right';
           ctx.fillStyle = '#FBBF24';
-          ctx.font = '700 24px Inter, system-ui, sans-serif';
-          ctx.fillText(`${(fl.distanceMi || 0).toLocaleString()} mi`, 968, ry, 130);
+          ctx.font = '700 23px Inter, system-ui, sans-serif';
+          ctx.fillText(`${(fl.distanceMi || 0).toLocaleString()} mi`, 970, ry, 130);
         });
       }
 
-      // Cabin, Purpose & Hub footer card
-      roundRect(78, 1414, 924, 116, 32, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.10)');
+      // Top 3 Domestic Airports & Top 3 International Airports (flights in & out)
+      const domTop3 = (w.topDomesticAirports || []).slice(0, 3);
+      const intlTop3 = (w.topInternationalAirports || []).slice(0, 3);
+
+      roundRect(78, 1262, 450, 230, 28, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.10)');
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,255,255,0.58)';
+      ctx.font = '700 20px Inter, system-ui, sans-serif';
+      ctx.fillText('TOP DOMESTIC AIRPORTS', 110, 1304);
+      if (domTop3.length === 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.font = '700 26px Inter, system-ui, sans-serif';
+        ctx.fillText('None yet', 110, 1370);
+      } else {
+        domTop3.forEach(([code, cnt], idx) => {
+          const ry = 1358 + idx * 54;
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 27px Inter, system-ui, sans-serif';
+          ctx.fillText(`${idx + 1}. ${code}`, 110, ry, 230);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#34D399';
+          ctx.font = '700 23px Inter, system-ui, sans-serif';
+          ctx.fillText(`${cnt} visits`, 496, ry, 140);
+        });
+      }
+
+      roundRect(552, 1262, 450, 230, 28, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.10)');
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,255,255,0.58)';
+      ctx.font = '700 20px Inter, system-ui, sans-serif';
+      ctx.fillText('TOP INTL AIRPORTS', 584, 1304);
+      if (intlTop3.length === 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.font = '700 26px Inter, system-ui, sans-serif';
+        ctx.fillText('None yet', 584, 1370);
+      } else {
+        intlTop3.forEach(([code, cnt], idx) => {
+          const ry = 1358 + idx * 54;
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 27px Inter, system-ui, sans-serif';
+          ctx.fillText(`${idx + 1}. ${code}`, 584, ry, 230);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#38BDF8';
+          ctx.font = '700 23px Inter, system-ui, sans-serif';
+          ctx.fillText(`${cnt} visits`, 970, ry, 140);
+        });
+      }
+
+      // Most Visited Hub pill
+      roundRect(78, 1512, 924, 58, 26, 'rgba(17,17,22,0.78)', 'rgba(255,255,255,0.10)');
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 27px Inter, system-ui, sans-serif';
-      ctx.fillText(`🥂 ${w.premiumCount} Prem / Biz / First   ·   💼 ${w.businessCount} Work   ·   🏖️ ${w.leisureCount} Leisure`, 540, 1463, 860);
-      ctx.fillStyle = 'rgba(255,255,255,0.72)';
-      ctx.font = '600 24px Inter, system-ui, sans-serif';
-      ctx.fillText(w.topAirport ? `📍 Most Visited Hub: ${w.topAirport[0]} (${w.topAirport[1]} visits)` : '✈️ Flight Logbook', 540, 1506, 860);
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = '700 25px Inter, system-ui, sans-serif';
+      ctx.fillText(w.topAirport ? `📍 Most Visited Hub: ${w.topAirport[0]} (${w.topAirport[1]} flights in & out)` : '✈️ Flight Logbook', 540, 1550, 860);
 
       // Branding positioned above Instagram Stories comment/reply bar
-      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.fillStyle = 'rgba(255,255,255,0.70)';
       ctx.font = '800 28px Inter, system-ui, sans-serif';
-      ctx.fillText('FLIGHT BY SCHWARZ', 540, 1595);
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillText('FLIGHT BY SCHWARZ', 540, 1622);
+      ctx.fillStyle = 'rgba(255,255,255,0.46)';
       ctx.font = '600 23px Inter, system-ui, sans-serif';
-      ctx.fillText('dschwarz2011.github.io/flight_by_schwarz', 540, 1634);
+      ctx.fillText('dschwarz2011.github.io/flight_by_schwarz', 540, 1658);
 
       return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     }
