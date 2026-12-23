@@ -2341,8 +2341,8 @@
       container.innerHTML = allYears.map(y => {
         const isSelected = selectedFlightsYear === y;
         return `<button onclick="selectFlightsYear('${y}')"
-          class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition ${isSelected ? 'bg-periwinkle text-white' : 'bg-[#18181B] text-white/65 border border-white/10'}">
-          ${y === 'ALL' ? 'All Years' : y}
+          class="px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 transition ${isSelected ? 'bg-periwinkle text-white' : 'bg-[#18181B] text-white/65 border border-white/10'}">
+          ${y === 'ALL' ? 'All' : y.slice(-2)}
         </button>`;
       }).join('');
     }
