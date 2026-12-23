@@ -4501,7 +4501,7 @@
             ${(w.busiestMonth || (yr !== 'ALL' && (w.newCountriesCount > 0 || w.newAirportsCount > 0))) ? `
               <div class="pt-1 border-t border-white/10 text-[11px] text-white/85 text-center flex items-center justify-center gap-2 flex-wrap">
                 ${w.busiestMonth ? `<span>🔥 Peak: <strong class="text-white">${escapeHtml(w.busiestMonth.label)}</strong> (${w.busiestMonth.count} flights)</span>` : ''}
-                ${(yr !== 'ALL' && (w.newCountriesCount > 0 || w.newAirportsCount > 0)) ? `<span>🆕 <strong class="text-emerald-300">${w.newCountriesCount}</strong> new ${w.newCountriesCount === 1 ? 'country' : 'countries'} · <strong class="text-sky-300">${w.newAirportsCount}</strong> new airports</span>` : ''}
+                ${(yr !== 'ALL' && (w.newCountriesCount > 0 || w.newAirportsCount > 0)) ? `<span class="inline-flex items-center gap-1 flex-wrap justify-center">🆕 <button type="button" onclick="openWrappedBreakdownModal('${yr}', 'newCountries')" class="underline decoration-emerald-300/50 hover:text-white font-bold text-emerald-300">${w.newCountriesCount} new ${w.newCountriesCount === 1 ? 'country' : 'countries'}</button><span>·</span><button type="button" onclick="openWrappedBreakdownModal('${yr}', 'newAirports')" class="underline decoration-sky-300/50 hover:text-white font-bold text-sky-300">${w.newAirportsCount} new ${w.newAirportsCount === 1 ? 'airport' : 'airports'}</button></span>` : ''}
               </div>
             ` : ''}
           </div>
@@ -4625,6 +4625,79 @@
             <span class="text-xs font-bold text-emerald-400 shrink-0">${c.count} visit${c.count === 1 ? '' : 's'}</span>
           </div>
         `).join('') || '<p class="text-xs text-white/50">No countries visited in this period.</p>';
+      } else if (category === 'newCountries') {
+        title = `New Countries in ${label}`;
+        const priorCountries = new Set();
+        if (year !== 'ALL') {
+          getCompletedFlights('ALL').filter(f => getFlightYear(f) < String(year)).forEach(f => {
+            [f.orig, f.dest].forEach(code => {
+              const ap = AIRPORTS[code];
+              if (ap) priorCountries.add(normalizeCountryInfo(ap.code, ap.country).country);
+            });
+          });
+        }
+        const cmap = new Map();
+        list.forEach(f => {
+          [f.orig, f.dest].forEach(code => {
+            const ap = AIRPORTS[code];
+            if (!ap) return;
+            const norm = normalizeCountryInfo(ap.code, ap.country);
+            if (priorCountries.has(norm.country)) return;
+            const prev = cmap.get(norm.country) || { name: norm.country, flag: norm.flag, count: 0 };
+            prev.count += 1;
+            cmap.set(norm.country, prev);
+          });
+        });
+        const ranked = Array.from(cmap.values()).sort((a, b) => b.count - a.count);
+        rowsHtml = ranked.map((c, i) => `
+          <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 text-xs font-extrabold text-emerald-300">#${i + 1}</span>
+              <span class="text-base">${c.flag}</span>
+              <span class="text-xs font-bold text-white truncate">${escapeHtml(c.name)}</span>
+            </div>
+            <span class="text-xs font-bold text-emerald-400 shrink-0">${c.count} visit${c.count === 1 ? '' : 's'}</span>
+          </div>
+        `).join('') || '<p class="text-xs text-white/50">No new countries unlocked in this period.</p>';
+      } else if (category === 'newAirports') {
+        title = `New Airports in ${label}`;
+        const priorAirports = new Set();
+        if (year !== 'ALL') {
+          getCompletedFlights('ALL').filter(f => getFlightYear(f) < String(year)).forEach(f => {
+            if (f.orig) priorAirports.add(f.orig);
+            if (f.dest) priorAirports.add(f.dest);
+          });
+        }
+        const amap = new Map();
+        list.forEach(f => {
+          [f.orig, f.dest].forEach(code => {
+            if (!code || priorAirports.has(code)) return;
+            const ap = AIRPORTS[code];
+            const prev = amap.get(code) || {
+              code,
+              city: ap?.city || '',
+              country: ap ? normalizeCountryInfo(ap.code, ap.country).country : '',
+              flag: ap ? normalizeCountryInfo(ap.code, ap.country).flag : '',
+              count: 0
+            };
+            prev.count += 1;
+            amap.set(code, prev);
+          });
+        });
+        const ranked = Array.from(amap.values()).sort((a, b) => b.count - a.count);
+        rowsHtml = ranked.map((a, i) => `
+          <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 text-xs font-extrabold text-sky-300">#${i + 1}</span>
+              <span class="text-base">${a.flag || '✈️'}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(a.code)}${a.city ? ` · ${escapeHtml(a.city)}` : ''}</div>
+                ${a.country ? `<div class="text-[10px] text-white/45 truncate">${escapeHtml(a.country)}</div>` : ''}
+              </div>
+            </div>
+            <span class="text-xs font-bold text-sky-400 shrink-0">${a.count} visit${a.count === 1 ? '' : 's'}</span>
+          </div>
+        `).join('') || '<p class="text-xs text-white/50">No new airports unlocked in this period.</p>';
       } else if (category === 'domesticAirports' || category === 'intlAirports') {
         const isDom = category === 'domesticAirports';
         title = isDom ? 'Domestic Airports Ranked' : 'International Airports Ranked';
