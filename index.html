@@ -3089,7 +3089,7 @@
         </div>
 
         ${(() => {
-          const ppSearchUrl = 'https://www.prioritypass.com/lounges';
+          const ppSearchUrl = 'https://www.prioritypass.com/en-GB/airport-lounges';
           const chaseUrl = 'https://account.chase.com/sapphire-airport-lounge';
           const aaUrl = 'https://www.aa.com/i18n/travel-info/clubs/admirals-club-locations.jsp';
           return `
@@ -3124,7 +3124,7 @@
                 <div class="rounded-xl bg-[#1C1C21] p-3 flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-bold text-amber-300">Priority Pass</div>
-                    <div class="text-white/65 mt-0.5">Open Priority Pass lounge finder (copies ${code} to clipboard)</div>
+                    <div class="text-white/65 mt-0.5">Check Priority Pass lounges at ${code}</div>
                   </div>
                   <a href="${ppSearchUrl}" target="_blank" rel="noopener noreferrer"
                     onclick="navigator.clipboard?.writeText('${code}').catch(()=>{}); showToast('Copied ${code} for Priority Pass search');"
