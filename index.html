@@ -977,8 +977,13 @@
       const statusElField = form.querySelector('[name="status"]') || form.elements.status;
       const dateVal = (dateEl?.value || '').trim();
       if (dateVal && statusElField) {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        setField('status', dateVal > todayStr ? 'Active' : 'Finished');
+        setField('status', computeFlightPhase({
+          date: dateVal,
+          orig: c.orig,
+          dest: c.dest,
+          depTime: times.depTime,
+          arrTime: times.arrTime
+        }).status);
       }
 
       const statusEl = document.getElementById('openflights-lookup-status');
@@ -1030,8 +1035,13 @@
       const statusElField = form.querySelector('[name="status"]') || form.elements.status;
       const dateVal = (dateEl?.value || '').trim();
       if (dateVal && statusElField) {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        setField('status', dateVal > todayStr ? 'Active' : 'Finished');
+        setField('status', computeFlightPhase({
+          date: dateVal,
+          orig: (form.elements.orig?.value || '').trim().toUpperCase(),
+          dest: (form.elements.dest?.value || '').trim().toUpperCase(),
+          depTime: (form.elements.depTime?.value || '').trim(),
+          arrTime: (form.elements.arrTime?.value || '').trim()
+        }).status);
       }
     }
 
@@ -1429,30 +1439,7 @@
 
     function isFlightFinished(f, now = new Date()) {
       if (!f || !f.date) return f?.status === 'Finished';
-      const parts = String(f.date).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      if (!parts) return f.status === 'Finished';
-      const y = Number(parts[1]);
-      const mo = Number(parts[2]);
-      const d = Number(parts[3]);
-      const dayOffset = Number(f.dayOffset || 0);
-
-      const arrMins = parseFlightTimeToMinutes(f.arrTime);
-      const depMins = parseFlightTimeToMinutes(f.depTime);
-
-      let effectiveOffset = Number.isFinite(dayOffset) ? dayOffset : 0;
-      if (arrMins !== null && depMins !== null && effectiveOffset === 0 && arrMins < depMins - 180) {
-        effectiveOffset = 1;
-      }
-
-      if (arrMins !== null) {
-        const hrs = Math.floor(arrMins / 60);
-        const mins = arrMins % 60;
-        const arrivalLocal = new Date(y, mo - 1, d + effectiveOffset, hrs, mins, 0, 0);
-        return arrivalLocal.getTime() <= now.getTime();
-      }
-
-      const endOfDayLocal = new Date(y, mo - 1, d + effectiveOffset, 23, 59, 59, 999);
-      return endOfDayLocal.getTime() <= now.getTime();
+      return computeFlightPhase(f, now.getTime()).phase === 'LANDED';
     }
 
     function refreshFlightStatuses(options = {}) {
@@ -2286,6 +2273,159 @@
       renderFlightsList();
     }
 
+    const STATE_TZ = {
+      CT:'America/New_York',DE:'America/New_York',FL:'America/New_York',GA:'America/New_York',IN:'America/New_York',KY:'America/New_York',ME:'America/New_York',MD:'America/New_York',MA:'America/New_York',MI:'America/New_York',NH:'America/New_York',NJ:'America/New_York',NY:'America/New_York',NC:'America/New_York',OH:'America/New_York',PA:'America/New_York',RI:'America/New_York',SC:'America/New_York',VT:'America/New_York',VA:'America/New_York',WV:'America/New_York',DC:'America/New_York',
+      AL:'America/Chicago',AR:'America/Chicago',IL:'America/Chicago',IA:'America/Chicago',KS:'America/Chicago',LA:'America/Chicago',MN:'America/Chicago',MS:'America/Chicago',MO:'America/Chicago',NE:'America/Chicago',ND:'America/Chicago',OK:'America/Chicago',SD:'America/Chicago',TN:'America/Chicago',TX:'America/Chicago',WI:'America/Chicago',
+      CO:'America/Denver',ID:'America/Denver',MT:'America/Denver',NM:'America/Denver',UT:'America/Denver',WY:'America/Denver',
+      AZ:'America/Phoenix',
+      CA:'America/Los_Angeles',NV:'America/Los_Angeles',OR:'America/Los_Angeles',WA:'America/Los_Angeles',
+      AK:'America/Anchorage',HI:'Pacific/Honolulu'
+    };
+
+    const AIRPORT_TZ_MAP = {
+      CDG:'Europe/Paris',ORY:'Europe/Paris',NCE:'Europe/Paris',LYS:'Europe/Paris',
+      LHR:'Europe/London',LGW:'Europe/London',STN:'Europe/London',LTN:'Europe/London',MAN:'Europe/London',EDI:'Europe/London',
+      AMS:'Europe/Amsterdam',FRA:'Europe/Berlin',MUC:'Europe/Berlin',BER:'Europe/Berlin',TXL:'Europe/Berlin',NUE:'Europe/Berlin',
+      MAD:'Europe/Madrid',BCN:'Europe/Madrid',SVQ:'Europe/Madrid',PMI:'Europe/Madrid',IBZ:'Europe/Madrid',ALC:'Europe/Madrid',EAS:'Europe/Madrid',LPA:'Atlantic/Canary',ACE:'Atlantic/Canary',
+      FCO:'Europe/Rome',MXP:'Europe/Rome',LIN:'Europe/Rome',NAP:'Europe/Rome',FLR:'Europe/Rome',OLB:'Europe/Rome',BRI:'Europe/Rome',
+      CPH:'Europe/Copenhagen',OSL:'Europe/Oslo',TOS:'Europe/Oslo',VIE:'Europe/Vienna',GVA:'Europe/Zurich',PRG:'Europe/Prague',BUD:'Europe/Budapest',DUB:'Europe/Dublin',LIS:'Europe/Lisbon',OPO:'Europe/Lisbon',
+      ATH:'Europe/Athens',JTR:'Europe/Athens',JMK:'Europe/Athens',EFL:'Europe/Athens',MLO:'Europe/Athens',
+      DBV:'Europe/Zagreb',SPU:'Europe/Zagreb',ZAG:'Europe/Zagreb',BEG:'Europe/Belgrade',TIV:'Europe/Podgorica',
+      CUN:'America/Cancun',MEX:'America/Mexico_City',QRO:'America/Mexico_City',BJX:'America/Mexico_City',OAX:'America/Mexico_City',PVR:'America/Mexico_City',SJD:'America/Mazatlan',
+      SJU:'America/Puerto_Rico',SXM:'America/Lower_Princes',SBH:'America/St_Barthelemy',NAS:'America/Nassau',PLS:'America/Grand_Turk',
+      GUA:'America/Guatemala',SJO:'America/Costa_Rica',PTY:'America/Panama',BOG:'America/Bogota',MDE:'America/Bogota',CTG:'America/Bogota',
+      LIM:'America/Lima',CUZ:'America/Lima',GRU:'America/Sao_Paulo',GIG:'America/Sao_Paulo',IGU:'America/Sao_Paulo',
+      EZE:'America/Argentina/Buenos_Aires',AEP:'America/Argentina/Buenos_Aires',IGR:'America/Argentina/Buenos_Aires',
+      YYZ:'America/Toronto',YYC:'America/Edmonton'
+    };
+
+    function getAirportTimeZone(code) {
+      if (!code) return null;
+      if (AIRPORT_TZ_MAP[code]) return AIRPORT_TZ_MAP[code];
+      const st = US_AIRPORT_STATE[code];
+      if (st && STATE_TZ[st]) return STATE_TZ[st];
+      return null;
+    }
+
+    function getTzOffsetMsAtUtc(timeZone, utcMs) {
+      try {
+        const dtf = new Intl.DateTimeFormat('en-US', {
+          timeZone,
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        const parts = Object.fromEntries(dtf.formatToParts(new Date(utcMs)).map(p => [p.type, p.value]));
+        const h = parts.hour === '24' ? '00' : parts.hour;
+        const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +h, +parts.minute, +parts.second);
+        return asUtc - utcMs;
+      } catch {
+        return null;
+      }
+    }
+
+    function zonedLocalToUtcMs(dateStr, clockMin, airportCode) {
+      const m = (dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return null;
+      const naiveUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], Math.floor(clockMin / 60), clockMin % 60, 0);
+      const tz = getAirportTimeZone(airportCode);
+      if (tz) {
+        const off1 = getTzOffsetMsAtUtc(tz, naiveUtc);
+        if (off1 !== null) {
+          const guess = naiveUtc - off1;
+          const off2 = getTzOffsetMsAtUtc(tz, guess);
+          return naiveUtc - (off2 !== null ? off2 : off1);
+        }
+      }
+      const ap = AIRPORTS[airportCode];
+      if (ap && typeof ap.lon === 'number') {
+        return naiveUtc - Math.round(ap.lon / 15) * 3600000;
+      }
+      return new Date(+m[1], +m[2] - 1, +m[3], Math.floor(clockMin / 60), clockMin % 60, 0).getTime();
+    }
+
+    function parseClockMinutesAny(tStr, fallbackMin = 12 * 60) {
+      const s = (tStr || '').trim();
+      const ampm = s.match(/^(\d{1,2}):(\d{2})\s*([AP]M)$/i);
+      if (ampm) {
+        let h = parseInt(ampm[1], 10) % 12;
+        if (ampm[3].toUpperCase() === 'PM') h += 12;
+        return h * 60 + parseInt(ampm[2], 10);
+      }
+      const m24 = s.match(/^(\d{1,2}):(\d{2})/);
+      if (m24) return parseInt(m24[1], 10) * 60 + parseInt(m24[2], 10);
+      return fallbackMin;
+    }
+
+    function getFlightUtcWindow(f) {
+      if (!f?.date) return null;
+      const depMin = parseClockMinutesAny(f.depTime, 9 * 60);
+      const arrMin = parseClockMinutesAny(f.arrTime, 12 * 60);
+      const depUtcMs = zonedLocalToUtcMs(f.date, depMin, f.orig);
+      if (depUtcMs === null) return null;
+
+      let arrUtcMs = zonedLocalToUtcMs(f.date, arrMin, f.dest);
+      if (arrUtcMs === null) {
+        arrUtcMs = depUtcMs + ((Number(f.durationMin) || 120) * 60000);
+      } else {
+        if (Number(f.dayOffset || 0) > 0) {
+          arrUtcMs += Number(f.dayOffset) * 86400000;
+        }
+        while (arrUtcMs <= depUtcMs) {
+          arrUtcMs += 86400000;
+        }
+      }
+      return { depUtcMs, arrUtcMs };
+    }
+
+    function formatRemainingShort(ms) {
+      const mins = Math.max(1, Math.round(ms / 60000));
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h`;
+      if (h > 0) return `${h}h ${m}m`;
+      return `${m}m`;
+    }
+
+    function computeFlightPhase(f, nowMs = Date.now()) {
+      const win = getFlightUtcWindow(f);
+      if (!win) {
+        const localToday = new Date(nowMs);
+        const todayLocal = `${localToday.getFullYear()}-${String(localToday.getMonth() + 1).padStart(2, '0')}-${String(localToday.getDate()).padStart(2, '0')}`;
+        const isUp = (f?.date || '') >= todayLocal;
+        return { phase: isUp ? 'UPCOMING' : 'LANDED', status: isUp ? 'Active' : 'Finished', label: isUp ? 'On time' : 'Arrived' };
+      }
+      if (nowMs < win.depUtcMs) {
+        const diff = win.depUtcMs - nowMs;
+        let label = f.statusLabel || 'On time';
+        if (diff <= 45 * 60000) label = 'Boarding soon';
+        else if (diff <= 12 * 3600000) label = `Departs in ${formatRemainingShort(diff)}`;
+        return { phase: 'UPCOMING', status: 'Active', label };
+      }
+      if (nowMs < win.arrUtcMs) {
+        const left = win.arrUtcMs - nowMs;
+        return { phase: 'IN_FLIGHT', status: 'Active', label: `In flight · ${formatRemainingShort(left)} left` };
+      }
+      return { phase: 'LANDED', status: 'Finished', label: 'Arrived' };
+    }
+
+    function reconcileFlightStatuses(persist = false) {
+      const nowMs = Date.now();
+      let changed = false;
+      for (const f of flights) {
+        if (!f || !f.date) continue;
+        const p = computeFlightPhase(f, nowMs);
+        if (f.status === 'Active' && p.phase === 'LANDED') {
+          f.status = 'Finished';
+          f.statusLabel = 'Arrived';
+          changed = true;
+        }
+      }
+      if (changed && persist) {
+        saveFlights();
+      }
+      return changed;
+    }
+
     function renderFlightsList() {
       refreshFlightStatuses({ pushIfChanged: true });
       const yearScopedFlights = selectedFlightsYear === 'ALL'
@@ -2473,11 +2613,16 @@
         const legsHtml = g.legs.map((leg, idx) => {
           const origCity = AIRPORTS[leg.orig]?.city || leg.orig;
           const destCity = AIRPORTS[leg.dest]?.city || leg.dest;
-          const isArrived = leg.status !== 'Active';
+          const phaseInfo = computeFlightPhase(leg);
+          const isArrived = leg.status !== 'Active' || phaseInfo.phase === 'LANDED';
+          const isInFlight = !isArrived && phaseInfo.phase === 'IN_FLIGHT';
           const badgeCls = isArrived
             ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
-            : 'bg-periwinkle/20 text-[#9CA3FF] border border-periwinkle/30';
-          const badgeText = isArrived ? 'ARRIVED' : 'UPCOMING';
+            : (isInFlight
+              ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40 animate-pulse'
+              : 'bg-periwinkle/20 text-[#9CA3FF] border border-periwinkle/30');
+          const badgeText = isArrived ? 'ARRIVED' : (isInFlight ? 'IN FLIGHT' : 'UPCOMING');
+          const midStatusText = isArrived ? (leg.statusLabel && leg.statusLabel !== 'On time' ? leg.statusLabel : 'Arrived') : phaseInfo.label;
           const dayOfTravelChips = !isArrived && (leg.seat || leg.aircraft || leg.conf)
             ? `
               <div class="mt-3 pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5">
@@ -2520,7 +2665,7 @@
                   <svg class="text-white/55 mb-1" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49L21 11.49c.81-.23 1.28-1.05 1.07-1.85z"/>
                   </svg>
-                  <span class="text-xs text-white/60 font-medium">${leg.statusLabel || 'On time'}</span>
+                  <span class="text-xs text-white/60 font-medium">${escapeHtml(midStatusText)}</span>
                 </div>
 
                 <div class="text-right relative">
@@ -5908,6 +6053,7 @@
         navigator.serviceWorker.register('./sw.js').catch(() => { });
       }
       loadFlights();
+      reconcileFlightStatuses(true);
       updateCloudSyncBadge();
       initGlobe();
       renderFlightsList();
@@ -5916,6 +6062,11 @@
       const cfg = getGistConfig();
       if (cfg.sessionToken && cfg.autoSync !== false) {
         await pullFlightsFromGist(true);
+        if (reconcileFlightStatuses(true)) {
+          updateGlobeRoutes();
+          renderFlightsList();
+          renderProfileOverview();
+        }
         await fetchCollabInbox(true);
       }
       setInterval(() => {
@@ -5923,6 +6074,8 @@
           updateGlobeRoutes();
           if (currentTab === 'flights') renderFlightsList();
           renderProfileOverview();
+        } else if (flightSegment === 'active' && currentTab === 'flights') {
+          renderFlightsList();
         }
       }, 60000);
     });

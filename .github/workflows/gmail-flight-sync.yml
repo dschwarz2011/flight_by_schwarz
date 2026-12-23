@@ -905,6 +905,32 @@ jobs:
                       except Exception as exc:
                           print(f"[{label_name}] AeroDataBox enrich skipped for {flight_no} ({flight_date}): {exc}")
 
+                      def _parse_clock_min(t_str, default_min):
+                          s = (t_str or "").strip()
+                          m12 = re.match(r"^(\d{1,2}):(\d{2})\s*([AP]M)$", s, re.I)
+                          if m12:
+                              hh = int(m12.group(1)) % 12
+                              if m12.group(3).upper() == "PM":
+                                  hh += 12
+                              return hh * 60 + int(m12.group(2))
+                          m24 = re.match(r"^(\d{1,2}):(\d{2})", s)
+                          if m24:
+                              return int(m24.group(1)) * 60 + int(m24.group(2))
+                          return default_min
+
+                      def _compute_sync_status(f_date, d_time, a_time, o_code, d_code):
+                          try:
+                              base = dt.datetime.strptime(f_date, "%Y-%m-%d").replace(tzinfo=dt.timezone.utc)
+                          except Exception:
+                              return "Active" if f_date >= today_str else "Finished"
+                          o_off = round((airport_coords.get(o_code, (0, 0))[1] or 0) / 15) * 3600
+                          d_off = round((airport_coords.get(d_code, (0, 0))[1] or 0) / 15) * 3600
+                          dep_utc = base + dt.timedelta(minutes=_parse_clock_min(d_time, 9 * 60)) - dt.timedelta(seconds=o_off)
+                          arr_utc = base + dt.timedelta(minutes=_parse_clock_min(a_time, 12 * 60)) - dt.timedelta(seconds=d_off)
+                          if arr_utc <= dep_utc:
+                              arr_utc += dt.timedelta(days=1)
+                          return "Active" if dt.datetime.now(dt.timezone.utc) < arr_utc else "Finished"
+
                       merged_flights.insert(0, {
                           "id": f"gm-{m['id']}-{leg_idx}",
                           "tripId": f"trip-gm-{m['id']}",
@@ -918,7 +944,7 @@ jobs:
                           "depTime": dep_time,
                           "arrTime": arr_time,
                           "dayOffset": 0,
-                          "status": "Active" if flight_date > today_str else "Finished",
+                          "status": _compute_sync_status(flight_date, dep_time, arr_time, orig, dest),
                           "statusLabel": "On time",
                           "cabinClass": cabin_class,
                           "aircraft": aircraft_name,
