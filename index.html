@@ -2221,6 +2221,13 @@
 
       if (tab === 'flights') renderFlightsList();
       if (tab === 'airport') {
+        if (subAction !== 'keep-selection') {
+          window._manualAirportCode = null;
+          if (window._nearbyAirports?.length) {
+            const sel = document.getElementById('airport-switcher');
+            if (sel) sel.value = window._nearbyAirports[0].iata;
+          }
+        }
         renderAirportTab();
         if (!window._nearbyLocationAttempted) {
           detectNearbyAirports(false);
@@ -2867,14 +2874,28 @@
             .slice(0, 6);
 
           window._nearbyAirports = ranked;
+          if (showFeedback) window._manualAirportCode = null;
+          const lockedCode = !showFeedback ? window._manualAirportCode : null;
           if (ranked.length && selectEl) {
             selectEl.innerHTML = ranked.map(a =>
               `<option value="${a.iata}">${a.iata} · ${escapeHtml(a.city)} (${a.distMi} mi)</option>`
             ).join('');
-            selectEl.value = ranked[0].iata;
+            if (lockedCode && AIRPORTS[lockedCode]) {
+              if (!Array.from(selectEl.options).some(o => o.value === lockedCode)) {
+                const opt = document.createElement('option');
+                opt.value = lockedCode;
+                opt.textContent = `${lockedCode} · ${AIRPORTS[lockedCode].city || AIRPORTS[lockedCode].name}`;
+                selectEl.appendChild(opt);
+              }
+              selectEl.value = lockedCode;
+            } else {
+              selectEl.value = ranked[0].iata;
+            }
           }
           if (subEl && ranked.length) {
-            subEl.textContent = `Near you · ${ranked[0].city} (${ranked[0].distMi} mi)`;
+            subEl.textContent = lockedCode
+              ? `Viewing ${lockedCode} · Near you: ${ranked[0].iata} (${ranked[0].distMi} mi)`
+              : `Near you · ${ranked[0].city} (${ranked[0].distMi} mi)`;
           }
           renderAirportTab();
           if (showFeedback && ranked.length) {
@@ -2917,6 +2938,7 @@
         showToast(`Airport ${raw} not in directory yet`);
         return;
       }
+      window._manualAirportCode = raw;
       const sel = document.getElementById('airport-switcher');
       if (sel) {
         if (!Array.from(sel.options).some(o => o.value === raw)) {
@@ -2933,6 +2955,7 @@
     function openAirportLoungeQuick(code) {
       const clean = (code || '').trim().toUpperCase();
       if (!clean) return;
+      window._manualAirportCode = clean;
       const sel = document.getElementById('airport-switcher');
       if (sel) {
         if (!Array.from(sel.options).some(o => o.value === clean)) {
@@ -2943,7 +2966,7 @@
         }
         sel.value = clean;
       }
-      switchTab('airport');
+      switchTab('airport', 'keep-selection');
     }
 
     function renderAirportTab() {
