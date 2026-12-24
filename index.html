@@ -2014,9 +2014,11 @@
           .arcColor(d => d.isActive ? 'rgba(56, 189, 248, 0.90)' : 'rgba(168, 85, 247, 0.85)')
           .arcAltitudeAutoScale(0.38)
           .arcStroke(0.34)
-          .arcDashLength(d => d.isActive ? 0.5 : 1)
-          .arcDashGap(d => d.isActive ? 0.25 : 0)
-          .arcDashAnimateTime(d => d.isActive ? 2200 : 0)
+          .arcsTransitionDuration(0)
+          .pointsTransitionDuration(0)
+          .arcDashLength(d => (d.isActive && !d.solid) ? 0.5 : 1)
+          .arcDashGap(d => (d.isActive && !d.solid) ? 0.25 : 0)
+          .arcDashAnimateTime(d => (d.isActive && !d.solid) ? 2200 : 0)
           .pointColor(() => '#EF4444')
           .pointAltitude(0.008)
           .pointRadius(0.35)
@@ -2112,8 +2114,8 @@
           const t = Math.max(0, Math.min(1, (alt - 0.35) / 1.0));
           const ptAlpha = +(0.22 + t * 0.70).toFixed(2);
           const radius = +(0.10 + t * 0.25).toFixed(3);
-          const arcAlpha = (0.20 + t * 0.68).toFixed(2);
-          const arcW = +(0.12 + t * 0.24).toFixed(2);
+          const arcAlpha = (0.24 + t * 0.66).toFixed(2);
+          const arcW = +(0.20 + t * 0.22).toFixed(2);
           const focusedId = window._focusedFlightId;
 
           globeInstance
@@ -2123,13 +2125,13 @@
               if (focusedId) {
                 return d.flightId === focusedId
                   ? '#F8FAFC'
-                  : 'rgba(168, 85, 247, 0.14)';
+                  : 'rgba(168, 85, 247, 0.22)';
               }
               return d.isActive
                 ? `rgba(56, 189, 248, ${arcAlpha})`
                 : `rgba(168, 85, 247, ${arcAlpha})`;
             })
-            .arcStroke(d => focusedId ? (d.flightId === focusedId ? Math.max(arcW * 1.5, 0.55) : 0.14) : arcW);
+            .arcStroke(d => focusedId ? (d.flightId === focusedId ? Math.max(arcW * 1.45, 0.55) : 0.24) : arcW);
         }
         window._applyZoomGlobeStyle = applyZoomGlobeStyle;
         applyZoomGlobeStyle();
@@ -2363,6 +2365,7 @@
         window._focusedFlightId = f.id;
         ptsMap.set(f.orig, { lat: o.lat, lng: o.lon, name: f.orig });
         globeInstance.pointsData(Array.from(ptsMap.values()));
+        if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
 
         const mid = getGreatCircleMidpoint(o.lat, o.lon, d.lat, d.lon);
         const distMi = f.distanceMi || haversineMiles(o.lat, o.lon, d.lat, d.lon);
@@ -2381,16 +2384,16 @@
           const progress = Math.min(1, elapsed / flightMs);
           const cur = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, Math.max(0.03, progress));
 
-          if (now - lastArcTs >= 110 || progress >= 1) {
+          if (now - lastArcTs >= 90 || progress >= 1) {
             lastArcTs = now;
             const activeArc = {
               flightId: f.id,
               startLat: o.lat, startLng: o.lon,
               endLat: cur.lat, endLng: cur.lng,
-              isActive: f.status === 'Active'
+              isActive: f.status === 'Active',
+              solid: true
             };
             globeInstance.arcsData([...drawn, activeArc]);
-            if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
           }
 
           if ((now - lastPlaneTs >= 42 || progress >= 1) && typeof globeInstance.htmlElementsData === 'function') {
