@@ -1957,10 +1957,18 @@
           .onPointClick(pt => {
             if (pt && pt.name) openGlobeAirportPeek(pt.name);
           })
+          .pathsData([])
+          .pathPoints(d => d.pts)
+          .pathPointLat(p => p[0])
+          .pathPointLng(p => p[1])
+          .pathPointAlt(p => p[2])
+          .pathColor(() => '#F8FAFC')
+          .pathStroke(2.2)
+          .pathTransitionDuration(0)
           .htmlElementsData([])
           .htmlLat('lat')
           .htmlLng('lng')
-          .htmlAltitude(0.025)
+          .htmlAltitude(d => d.alt ?? 0.025)
           .htmlElement(d => {
             const el = document.createElement('div');
             el.className = 'globe-plane-pin';
@@ -1968,8 +1976,9 @@
             inner.style.display = 'inline-block';
             if (d.small) inner.style.fontSize = '13px';
             inner.textContent = '✈️';
-            if (typeof d.bearing === 'number') {
-              inner.style.transform = `rotate(${Math.round(d.bearing - 45)}deg)`;
+            const angle = typeof d.screenAngle === 'number' ? d.screenAngle : d.bearing;
+            if (typeof angle === 'number') {
+              inner.style.transform = `rotate(${Math.round(angle - 45)}deg)`;
             }
             el.appendChild(inner);
             return el;
@@ -2190,6 +2199,9 @@
         window._globeReplayRaf = null;
       }
       window._globeReplayRunning = false;
+      if (globeInstance && typeof globeInstance.pathsData === 'function') {
+        globeInstance.pathsData([]);
+      }
       if (globeInstance && typeof globeInstance.htmlElementsData === 'function') {
         globeInstance.htmlElementsData(getActivePlaneMarkers());
       }
@@ -2343,42 +2355,61 @@
 
         const mid = getGreatCircleMidpoint(o.lat, o.lon, d.lat, d.lon);
         const distMi = f.distanceMi || haversineMiles(o.lat, o.lon, d.lat, d.lon);
+        const peakAlt = Math.min(0.45, Math.max(0.05, (distMi / 12450) * 0.55));
         const flightMs = Math.round(Math.max(1100, Math.min(2400, 900 + distMi * 0.35)));
         const alt = Math.min(2.35, Math.max(1.35, distMi / 1900));
         globeInstance.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, 850);
         setGlobeStatusPill(`▶ ${idx}/${ordered.length} · ${f.orig} → ${f.dest} (${f.date || ''})`);
 
         const startTs = performance.now();
-        let lastArcTs = 0;
-        let lastPlaneTs = 0;
+        let lastFrameTs = 0;
 
         const tick = (now) => {
           if (!window._globeReplayRunning) return;
           const elapsed = now - startTs;
           const progress = Math.min(1, elapsed / flightMs);
-          const cur = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, Math.max(0.03, progress));
 
-          if (now - lastArcTs >= 90 || progress >= 1) {
-            lastArcTs = now;
-            const activeArc = {
-              flightId: f.id,
-              startLat: o.lat, startLng: o.lon,
-              endLat: cur.lat, endLng: cur.lng,
-              isActive: f.status === 'Active',
-              solid: true
-            };
-            globeInstance.arcsData([...drawn, activeArc]);
-          }
+          if (now - lastFrameTs >= 36 || progress >= 1) {
+            lastFrameTs = now;
+            const p = Math.max(0.02, progress);
+            const cur = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, p);
+            const curAlt = Math.sin(Math.PI * p) * peakAlt;
 
-          if ((now - lastPlaneTs >= 42 || progress >= 1) && typeof globeInstance.htmlElementsData === 'function') {
-            lastPlaneTs = now;
-            const bearing = getGreatCircleBearing(cur.lat, cur.lng, d.lat, d.lon);
-            globeInstance.htmlElementsData([{ lat: cur.lat, lng: cur.lng, bearing, small: true }]);
+            if (typeof globeInstance.pathsData === 'function') {
+              const steps = Math.max(6, Math.round(p * 28));
+              const pts = [];
+              for (let i = 0; i <= steps; i++) {
+                const s = (i / steps) * p;
+                const pt = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, s);
+                pts.push([pt.lat, pt.lng, Math.sin(Math.PI * s) * peakAlt]);
+              }
+              globeInstance.pathsData([{ pts }]);
+            }
+
+            if (typeof globeInstance.htmlElementsData === 'function') {
+              const pNext = Math.min(1, p + 0.03);
+              const nextPt = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, pNext);
+              const nextAlt = Math.sin(Math.PI * pNext) * peakAlt;
+              let screenAngle = getGreatCircleBearing(cur.lat, cur.lng, nextPt.lat, nextPt.lng);
+              if (typeof globeInstance.getScreenCoords === 'function') {
+                const scCur = globeInstance.getScreenCoords(cur.lat, cur.lng, curAlt);
+                const scNext = globeInstance.getScreenCoords(nextPt.lat, nextPt.lng, nextAlt);
+                if (scCur && scNext && Number.isFinite(scCur.x) && Number.isFinite(scNext.x)) {
+                  const dx = scNext.x - scCur.x;
+                  const dy = scNext.y - scCur.y;
+                  if (Math.hypot(dx, dy) > 0.25) {
+                    screenAngle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+                  }
+                }
+              }
+              globeInstance.htmlElementsData([{ lat: cur.lat, lng: cur.lng, alt: curAlt, screenAngle, small: true }]);
+            }
           }
 
           if (progress < 1) {
             window._globeReplayRaf = requestAnimationFrame(tick);
           } else {
+            if (typeof globeInstance.pathsData === 'function') globeInstance.pathsData([]);
             drawn.push({
               flightId: f.id,
               startLat: o.lat, startLng: o.lon,
