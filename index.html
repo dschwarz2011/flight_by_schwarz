@@ -5035,6 +5035,7 @@
     }
 
     function openFlightWrappedModal(preferredYear = null) {
+      const prevScroll = document.getElementById('wrapped-year-pills')?.scrollLeft || 0;
       const allYears = Array.from(new Set(getCompletedFlights('ALL').map(getFlightYear))).sort((a, b) => b.localeCompare(a));
       const yr = preferredYear && (preferredYear === 'ALL' || allYears.includes(preferredYear))
         ? preferredYear
@@ -5052,9 +5053,9 @@
             <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
 
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div id="wrapped-year-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             ${[...allYears, 'ALL'].map(y => `
-              <button type="button" onclick="openFlightWrappedModal('${y}')"
+              <button type="button" data-wrapped-year="${y}" onclick="openFlightWrappedModal('${y}')"
                 class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition ${yr === y ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/60 border border-white/10'}">
                 ${y === 'ALL' ? 'All Time' : y}
               </button>
@@ -5149,6 +5150,14 @@
           </button>
         </div>
       `);
+      const bar = document.getElementById('wrapped-year-pills');
+      if (bar) {
+        if (prevScroll > 0) bar.scrollLeft = prevScroll;
+        const activeBtn = bar.querySelector(`[data-wrapped-year="${yr}"]`);
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+          activeBtn.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        }
+      }
     }
 
     function openWrappedBreakdownModal(year = 'ALL', category = 'airlines') {
