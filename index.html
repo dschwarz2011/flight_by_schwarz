@@ -5978,7 +5978,7 @@
               ? `<a href="${f.registration ? `https://www.flightradar24.com/data/aircraft/${encodeURIComponent(f.registration.toLowerCase())}` : `https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}`}" target="_blank" rel="noopener noreferrer"
                   class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">✈️ Inbound</a>`
               : `<a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}" target="_blank" rel="noopener noreferrer"
-                  class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">FR24</a>`}
+                  class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">Flightradar24</a>`}
             <button onclick="deleteFlight('${f.id}')"
               class="px-3 py-2.5 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold">Delete</button>
           </div>
