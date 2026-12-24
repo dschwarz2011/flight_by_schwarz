@@ -2035,7 +2035,8 @@
           });
 
         window._globeStyleMode = localStorage.getItem('fbs_globe_style') || 'satellite';
-        window._globeAutoRotate = false;
+        window._globeAutoRotate = localStorage.getItem('fbs_globe_spin') !== 'off';
+        window._globeAutoRotateResumeTimer = null;
         window._focusedFlightId = null;
         window._globeReplayTimer = null;
 
@@ -2052,15 +2053,28 @@
         controls.zoomSpeed = 0.85;
         controls.minDistance = 108;
         controls.maxDistance = 500;
-        controls.autoRotate = false;
         controls.autoRotateSpeed = 0.45;
-        controls.addEventListener('start', () => {
-          if (window._globeAutoRotate) {
-            window._globeAutoRotate = false;
-            controls.autoRotate = false;
-            updateGlobeControlButtons();
+        controls.autoRotate = Boolean(window._globeAutoRotate);
+
+        const pauseAutoRotateTemporarily = () => {
+          if (window._globeAutoRotateResumeTimer) {
+            clearTimeout(window._globeAutoRotateResumeTimer);
+            window._globeAutoRotateResumeTimer = null;
           }
-        });
+          controls.autoRotate = false;
+        };
+        const scheduleAutoRotateResume = () => {
+          if (window._globeAutoRotateResumeTimer) clearTimeout(window._globeAutoRotateResumeTimer);
+          if (!window._globeAutoRotate || window._focusedFlightId) return;
+          window._globeAutoRotateResumeTimer = setTimeout(() => {
+            window._globeAutoRotateResumeTimer = null;
+            if (window._globeAutoRotate && !window._focusedFlightId && globeInstance) {
+              globeInstance.controls().autoRotate = true;
+            }
+          }, 10000);
+        };
+        controls.addEventListener('start', pauseAutoRotateTemporarily);
+        controls.addEventListener('end', scheduleAutoRotateResume);
 
         let lastZoomAlt = 1.95;
         let zoomStyleRaf = null;
@@ -2150,9 +2164,14 @@
 
     function toggleGlobeAutoRotate() {
       window._globeAutoRotate = !window._globeAutoRotate;
+      localStorage.setItem('fbs_globe_spin', window._globeAutoRotate ? 'on' : 'off');
+      if (window._globeAutoRotateResumeTimer) {
+        clearTimeout(window._globeAutoRotateResumeTimer);
+        window._globeAutoRotateResumeTimer = null;
+      }
       if (globeInstance && typeof globeInstance.controls === 'function') {
         const c = globeInstance.controls();
-        c.autoRotate = window._globeAutoRotate;
+        c.autoRotate = window._globeAutoRotate && !window._focusedFlightId;
         c.autoRotateSpeed = 0.45;
       }
       updateGlobeControlButtons();
@@ -2200,6 +2219,9 @@
       window._focusedFromDetail = false;
       setGlobeStatusPill('');
       updateGlobeRoutes();
+      if (window._globeAutoRotate && globeInstance && typeof globeInstance.controls === 'function') {
+        globeInstance.controls().autoRotate = true;
+      }
       if (restoreSheet && sheet.classList.contains('collapsed')) {
         setSheetMode('default');
         if (fromDetail && prevId) {
@@ -2270,6 +2292,11 @@
       const d = AIRPORTS[f.dest];
       if (!o || !d) return;
       stopGlobeReplay();
+      if (window._globeAutoRotateResumeTimer) {
+        clearTimeout(window._globeAutoRotateResumeTimer);
+        window._globeAutoRotateResumeTimer = null;
+      }
+      if (typeof globeInstance.controls === 'function') globeInstance.controls().autoRotate = false;
       window._focusedFlightId = f.id;
       window._focusedFromDetail = Boolean(fromDetail);
       if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
