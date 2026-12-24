@@ -604,8 +604,6 @@
             <div id="profile-scopes-mini-grid" class="grid grid-cols-3 gap-2"></div>
           </div>
 
-          <div id="profile-quick-stats" class="grid grid-cols-2 gap-2.5"></div>
-
           <div id="profile-career-highlights" class="rounded-[24px] bg-[#161922] border border-white/[0.06] p-4 space-y-3"></div>
         </div>
 
@@ -5362,66 +5360,36 @@
       const countries = getVisitedCountries();
       document.getElementById('profile-country-count').textContent = countries.length;
 
-      const quickStatsEl = document.getElementById('profile-quick-stats');
       const highlightsEl = document.getElementById('profile-career-highlights');
       const wAll = buildFlightWrappedData('ALL');
       const curYear = String(new Date().getFullYear());
       const wYear = buildFlightWrappedData(curYear);
-      const daysInAir = (wAll.hours / 24).toFixed(1);
-      const uniqueAirlines = new Set(getCompletedFlights('ALL').map(f => (f.airlineName || f.airline || '').trim()).filter(Boolean)).size;
-
-      if (quickStatsEl) {
-        quickStatsEl.innerHTML = `
-          <button type="button" onclick="openFlightStats()" class="text-left rounded-[20px] bg-[#161922] hover:bg-[#1E2330] border border-white/[0.06] p-3.5 transition">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-white/50">Completed Flights</div>
-            <div class="text-2xl font-extrabold text-white mt-1">${wAll.flights.toLocaleString()}</div>
-            <div class="text-[11px] text-emerald-400 font-semibold mt-0.5">${wAll.intlCount} intl · ${wAll.domCount} dom</div>
-          </button>
-          <button type="button" onclick="openFlightStats()" class="text-left rounded-[20px] bg-[#161922] hover:bg-[#1E2330] border border-white/[0.06] p-3.5 transition">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-white/50">Distance Flown</div>
-            <div class="text-2xl font-extrabold text-white mt-1">${wAll.totalMi.toLocaleString()}</div>
-            <div class="text-[11px] text-sky-300 font-semibold mt-0.5">🌍 ${wAll.globeLaps}× around Earth</div>
-          </button>
-          <button type="button" onclick="openFlightStats()" class="text-left rounded-[20px] bg-[#161922] hover:bg-[#1E2330] border border-white/[0.06] p-3.5 transition">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-white/50">Time in the Air</div>
-            <div class="text-2xl font-extrabold text-white mt-1">${wAll.hours.toLocaleString()}h</div>
-            <div class="text-[11px] text-white/55 font-semibold mt-0.5">${daysInAir} full days aloft</div>
-          </button>
-          <button type="button" onclick="openFlightStats()" class="text-left rounded-[20px] bg-[#161922] hover:bg-[#1E2330] border border-white/[0.06] p-3.5 transition">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-white/50">Network Reach</div>
-            <div class="text-2xl font-extrabold text-white mt-1">${wAll.uniqueAirportsCount}</div>
-            <div class="text-[11px] text-periwinkle font-semibold mt-0.5">${uniqueAirlines} airlines · ${wAll.statesCount} US states</div>
-          </button>
-        `;
-      }
 
       if (highlightsEl) {
         highlightsEl.innerHTML = `
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="text-[15px] font-bold text-white">Career &amp; ${curYear} Highlights</div>
-              <div class="text-xs text-white/50">${wYear.flights} flights · ${wYear.totalMi.toLocaleString()} mi logged in ${curYear}</div>
+              <div class="text-[15px] font-bold text-white">${curYear} Pace</div>
+              <div class="text-xs text-white/55">${wYear.flights} flights · ${wYear.totalMi.toLocaleString()} mi logged this year</div>
             </div>
             <button type="button" onclick="openFlightWrappedModal('${wYear.flights ? curYear : 'ALL'}')"
               class="px-3 py-1 rounded-full bg-gradient-to-r from-indigo-500/30 to-fuchsia-500/30 border border-indigo-400/40 text-[11px] font-bold text-white hover:brightness-110 transition shrink-0">✨ Wrapped</button>
           </div>
-          <div class="grid grid-cols-3 gap-2 pt-1">
-            <div class="rounded-xl bg-[#1E2330] p-2.5 min-w-0">
-              <div class="text-[9px] font-bold uppercase tracking-wider text-white/45">Top Airline</div>
-              <div class="text-xs font-bold text-white truncate mt-1">${wAll.topAirline ? escapeHtml(wAll.topAirline[0]) : '—'}</div>
-              <div class="text-[10px] text-periwinkle">${wAll.topAirline ? `${wAll.topAirline[1]} flights` : '—'}</div>
+          <button type="button" onclick="openFlightStats()"
+            class="w-full grid grid-cols-3 gap-2 pt-1 text-center">
+            <div class="rounded-xl bg-[#1E2330] hover:bg-[#252C3D] p-2.5 transition">
+              <div class="text-base font-extrabold text-white">${wAll.flights.toLocaleString()}</div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-white/45 mt-0.5">All-Time Flights</div>
             </div>
-            <div class="rounded-xl bg-[#1E2330] p-2.5 min-w-0">
-              <div class="text-[9px] font-bold uppercase tracking-wider text-white/45">Top Hub</div>
-              <div class="text-xs font-bold text-white truncate mt-1">${wAll.topAirport ? escapeHtml(wAll.topAirport[0]) : '—'}</div>
-              <div class="text-[10px] text-emerald-400">${wAll.topAirport ? `${wAll.topAirport[1]} visits` : '—'}</div>
+            <div class="rounded-xl bg-[#1E2330] hover:bg-[#252C3D] p-2.5 transition">
+              <div class="text-base font-extrabold text-white">${wAll.totalMi.toLocaleString()}</div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-white/45 mt-0.5">Total Miles</div>
             </div>
-            <div class="rounded-xl bg-[#1E2330] p-2.5 min-w-0">
-              <div class="text-[9px] font-bold uppercase tracking-wider text-white/45">Longest</div>
-              <div class="text-xs font-bold text-white truncate mt-1">${wAll.longest ? `${escapeHtml(wAll.longest.orig)}→${escapeHtml(wAll.longest.dest)}` : '—'}</div>
-              <div class="text-[10px] text-amber-400">${wAll.longest ? `${(wAll.longest.distanceMi || 0).toLocaleString()} mi` : '—'}</div>
+            <div class="rounded-xl bg-[#1E2330] hover:bg-[#252C3D] p-2.5 transition">
+              <div class="text-base font-extrabold text-white">${wAll.uniqueAirportsCount}</div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-white/45 mt-0.5">Airports</div>
             </div>
-          </div>
+          </button>
         `;
       }
 
