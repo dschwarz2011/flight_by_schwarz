@@ -2341,8 +2341,8 @@
       container.innerHTML = allYears.map(y => {
         const isSelected = selectedFlightsYear === y;
         return `<button onclick="selectFlightsYear('${y}')"
-          class="px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 transition ${isSelected ? 'bg-periwinkle text-white' : 'bg-[#18181B] text-white/65 border border-white/10'}">
-          ${y === 'ALL' ? 'All' : y.slice(-2)}
+          class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition ${isSelected ? 'bg-periwinkle text-white' : 'bg-[#18181B] text-white/65 border border-white/10'}">
+          ${y === 'ALL' ? 'All Years' : y}
         </button>`;
       }).join('');
     }
@@ -5025,7 +5025,8 @@
       const pts = entries.map((e, i) => {
         const x = entries.length === 1 ? svgW / 2 : padX + (i / (entries.length - 1)) * (svgW - padX * 2);
         const y = svgH - padY - (e[1] / maxVal) * (svgH - padY * 2);
-        return { x, y, label: e[0], val: e[1] };
+        const lbl = statsChartGranularity === 'year' && /^\d{4}$/.test(e[0]) ? `'${e[0].slice(-2)}` : e[0];
+        return { x, y, label: lbl, val: e[1] };
       });
 
       const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
