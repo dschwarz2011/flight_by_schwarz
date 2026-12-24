@@ -5982,10 +5982,11 @@
               class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Edit</button>
             <button type="button" onclick="openShareFlightModal('${f.id}')"
               class="px-3 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-bold transition">Share</button>
-            <a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}" target="_blank" rel="noopener noreferrer"
-              class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">FR24</a>
-            ${f.status === 'Active' ? `<a href="${f.registration ? `https://www.flightradar24.com/data/aircraft/${encodeURIComponent(f.registration.toLowerCase())}` : `https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}`}" target="_blank" rel="noopener noreferrer"
-              class="px-3 py-2.5 rounded-xl bg-[#1E2330] hover:bg-[#272E3F] border border-white/10 text-sky-300 text-xs font-bold transition">✈️ Inbound</a>` : ''}
+            ${f.status === 'Active'
+              ? `<a href="${f.registration ? `https://www.flightradar24.com/data/aircraft/${encodeURIComponent(f.registration.toLowerCase())}` : `https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}`}" target="_blank" rel="noopener noreferrer"
+                  class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">✈️ Inbound</a>`
+              : `<a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}" target="_blank" rel="noopener noreferrer"
+                  class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">FR24</a>`}
             <button onclick="deleteFlight('${f.id}')"
               class="px-3 py-2.5 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold">Delete</button>
           </div>
