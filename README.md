@@ -38,9 +38,11 @@ Live app: **https://dschwarz2011.github.io/flight_by_schwarz/**
 ## Features
 
 ### 1. Interactive 3D Globe
-- Powered by `globe.gl@2.41.4` with dynamic **Esri World Imagery** satellite tile streaming (`globeTileEngineUrl`, up to zoom level 14) on top of the Blue Marble base layer and high-DPI rendering.
-- **Zoom-adaptive airport markers**: Red airport dots smoothly fade in opacity and shrink in radius/altitude as you zoom in so city and airport imagery remain clear.
-- **Top year filter**: Syncs across the 3D globe, **Upcoming / Past** flight lists, counts, and summary bar.
+- Powered by `globe.gl@2.41.4` with a **Satellite / Night Globe** switcher (`Esri World Imagery` up to zoom 11 or dark Earth-at-night).
+- **Smart Auto-Rotate**: Spins automatically and pauses for 10 seconds whenever you drag or zoom.
+- **Interactive Pins & Fly-To**: Tap any airport pin to peek visit counts and jump to lounges/flights; tap 🌍 on any flight card or detail view to fly to and highlight that route (with `← Back` or drag-up to return).
+- **Animated Year Replay & Live Planes**: Pick a year to replay routes chronologically with an extending arc and directional ✈️ animation, plus live ✈️ markers for active flights in the air.
+- **Synced Filters & Zoom Styling**: Year, class, airline, aircraft, airport, work/leisure, and search filters update both the list and the 3D globe; thin flight arcs and dots adapt smoothly on zoom.
 
 ### 2. Flight Logbook & Smart Layover Grouping
 - **24-hour layover grouper**: Chronologically groups connecting legs departing from the previous leg's arrival airport within 24 hours (e.g., `IAH → CDG` + `CDG → LHR` displays under **Houston → London** with a spanning date header like `Jan 23 – Jan 24, 2027 · 2 flights` and computed layover duration). Works for both past and upcoming flights regardless of how each leg was added.
@@ -71,9 +73,10 @@ Live app: **https://dschwarz2011.github.io/flight_by_schwarz/**
 ### 6. Profile, Passport, Flight Stats & Milestones
 - **Dynamic US State Resolution**: Reads `iso_region` (`US-XX`) from OurAirports CSV so all US airports (including regional airports) count toward **US States Explored**.
 - **14 Adventure Scopes & Ranks**: Clickable scope cards (Continents, Countries, US States, Mediterranean, LatAm/Caribbean, Islands, Arctic, Southern Hemisphere, Safari, Desert & Canyon, Transatlantic, Widebody, Fleet Variety, Front of Cabin) showing completed items vs. what remains, filterable by year.
-- **Flight Wrapped**: Shareable Year-in-Review modal (accessible from **Flight Stats** and **Travel Ranks & Scopes**) with flights, miles, hours, Earth laps, top airline/aircraft/route, longest flight, and one-tap **Copy Recap**.
-- **Nearby Airport Tab**: Uses browser geolocation (with manual airport fallback) to show nearby airports.
-- **User-specific Captain Avatar**: Automatically switches between Dmitriy's and Brittany's custom golden retriever icons on login, with tap-to-enlarge profile modal.
+- **Flight Wrapped & Story Sharing**: Year-in-Review modal (accessible from **Flight Stats** and **Travel Ranks & Scopes**) with flights, miles, hours, Earth laps, International vs. Domestic split, Peak Month, New Countries & Airports unlocked (clickable), Top 3 Airlines, Top 3 Longest Flights, Top 3 Domestic & International Airports, inline card preview, and one-tap **Share** for Instagram Stories (with a live globe backdrop).
+- **Passport Country Booklet**: Clicking any country in **Passport** opens a white/silver passport page with a country landmark watermark and scrollable list of all visited airports in that country.
+- **Airports & Lounge Lookup**: Geolocation-aware nearby airports tab with quick links to **Chase Sapphire Lounge**, **AA Admirals Club**, and **Priority Pass** (plus direct layover lounge shortcuts on multi-leg trips).
+- **Appearance & Captain Avatars**: Switch between **Dark** and **Silver / White** minimalist themes in Profile, with user-specific golden retriever avatars on login.
 
 ---
 
