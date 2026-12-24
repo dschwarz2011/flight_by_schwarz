@@ -285,7 +285,7 @@
 
     <div class="relative flex flex-col items-center text-center px-6">
       <div class="relative">
-        <div class="absolute -inset-3 rounded-[34px] bg-gradient-to-tr from-sky-400/30 via-periwinkle/35 to-fuchsia-500/30 blur-xl"></div>
+        <div class="absolute -inset-3 rounded-[34px] bg-gradient-to-tr from-[#D4AF6A]/25 via-sky-400/20 to-[#1E293B]/40 blur-xl"></div>
         <img id="splash-avatar-img" src="icon-512.png" alt="Flight By Schwarz"
           class="relative w-28 h-28 rounded-[28px] object-cover border-2 border-white/20 shadow-2xl" />
       </div>
@@ -293,7 +293,7 @@
       <h1 class="mt-1.5 text-2xl font-extrabold tracking-tight text-white">Flight By Schwarz</h1>
       <p id="splash-status-text" class="mt-1.5 text-xs text-white/55">Preparing 3D globe &amp; itinerary...</p>
       <div class="mt-6 w-48 h-1 rounded-full bg-white/10 overflow-hidden">
-        <div class="splash-progress-bar h-full w-24 rounded-full bg-gradient-to-r from-sky-400 via-periwinkle to-fuchsia-400"></div>
+        <div class="splash-progress-bar h-full w-24 rounded-full bg-gradient-to-r from-[#D4AF6A] via-sky-300 to-[#D4AF6A]"></div>
       </div>
     </div>
   </div>
@@ -1990,7 +1990,7 @@
           .backgroundColor('rgba(0,0,0,0)')
           .atmosphereColor('#93C5FD')
           .atmosphereAltitude(0.22)
-          .arcColor(d => d.isActive ? ['#38BDF8', '#A855F7'] : ['#A855F7', '#EC4899'])
+          .arcColor(d => d.isActive ? ['#38BDF8', '#FBBF24'] : ['#38BDF8', '#D4AF6A'])
           .arcAltitudeAutoScale(0.38)
           .arcStroke(0.65)
           .arcDashLength(d => d.isActive ? 0.5 : 1)
@@ -2101,8 +2101,8 @@
                   : ['rgba(168, 85, 247, 0.14)', 'rgba(236, 72, 153, 0.14)'];
               }
               return d.isActive
-                ? [`rgba(56, 189, 248, ${arcAlpha})`, `rgba(168, 85, 247, ${arcAlpha})`]
-                : [`rgba(168, 85, 247, ${arcAlpha})`, `rgba(236, 72, 153, ${arcAlpha})`];
+                ? [`rgba(56, 189, 248, ${arcAlpha})`, `rgba(251, 191, 36, ${arcAlpha})`]
+                : [`rgba(56, 189, 248, ${arcAlpha})`, `rgba(212, 175, 106, ${arcAlpha})`];
             })
             .arcStroke(d => focusedId ? (d.flightId === focusedId ? Math.max(arcW * 1.9, 1.15) : 0.22) : arcW);
         }
@@ -4248,7 +4248,7 @@
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="openFlightWrappedModal('${wrappedTargetYear}')"
-                class="px-2.5 py-1.5 rounded-full bg-gradient-to-r from-indigo-500/30 to-fuchsia-500/30 border border-indigo-400/40 text-[11px] font-bold text-white hover:brightness-110 transition">✨ Wrapped</button>
+                class="px-2.5 py-1.5 rounded-full bg-gradient-to-r from-[#D4AF6A]/20 to-sky-400/15 border border-[#D4AF6A]/40 text-[11px] font-bold text-[#F5E6C8] hover:brightness-110 transition">✨ Wrapped</button>
               <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
             </div>
           </div>
@@ -4513,9 +4513,9 @@
       const ctx = canvas.getContext('2d');
 
       const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, '#0D0E1D');
-      grad.addColorStop(0.45, '#1E1B4B');
-      grad.addColorStop(1, '#3B0764');
+      grad.addColorStop(0, '#090D16');
+      grad.addColorStop(0.5, '#111827');
+      grad.addColorStop(1, '#1B2436');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
 
@@ -4536,7 +4536,7 @@
       } catch (_) {}
 
       // Subtle orbital arcs
-      ctx.strokeStyle = 'rgba(165, 171, 255, 0.12)';
+      ctx.strokeStyle = 'rgba(212, 175, 106, 0.14)';
       ctx.lineWidth = 3;
       [520, 740, 960].forEach(r => {
         ctx.beginPath();
@@ -4567,7 +4567,7 @@
         ctx.clip();
         ctx.drawImage(img, 460, 125, 160, 160);
         ctx.restore();
-        ctx.strokeStyle = 'rgba(110, 117, 247, 0.85)';
+        ctx.strokeStyle = 'rgba(212, 175, 106, 0.85)';
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.arc(540, 205, 82, 0, Math.PI * 2);
@@ -4575,7 +4575,7 @@
       } catch (_) {}
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#A5ABFF';
+      ctx.fillStyle = '#D4AF6A';
       ctx.font = '700 28px Inter, system-ui, sans-serif';
       ctx.fillText(`✨ ${label} FLIGHT WRAPPED`, 540, 342);
 
@@ -4789,45 +4789,15 @@
       ctx.font = '600 23px Inter, system-ui, sans-serif';
       ctx.fillText('dschwarz2011.github.io/flight_by_schwarz', 540, 1648);
 
-      if (format === 'post') {
-        const postCanvas = document.createElement('canvas');
-        postCanvas.width = 1080;
-        postCanvas.height = 1350;
-        const pctx = postCanvas.getContext('2d');
-        const pgrad = pctx.createLinearGradient(0, 0, 1080, 1350);
-        pgrad.addColorStop(0, '#0D0E1D');
-        pgrad.addColorStop(0.45, '#1E1B4B');
-        pgrad.addColorStop(1, '#3B0764');
-        pctx.fillStyle = pgrad;
-        pctx.fillRect(0, 0, 1080, 1350);
-        const scaledW = Math.round(1080 * (1350 / 1920));
-        pctx.drawImage(canvas, Math.round((1080 - scaledW) / 2), 0, scaledW, 1350);
-        return new Promise(resolve => postCanvas.toBlob(resolve, 'image/png'));
-      }
-
       return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     }
 
-    window._wrappedFormat = 'story';
-
-    function setWrappedFormat(year, fmt) {
-      window._wrappedFormat = fmt === 'post' ? 'post' : 'story';
-      const sBtn = document.getElementById('wrapped-fmt-story');
-      const pBtn = document.getElementById('wrapped-fmt-post');
-      if (sBtn) sBtn.className = `px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${window._wrappedFormat === 'story' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/60 border border-white/10'}`;
-      if (pBtn) pBtn.className = `px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${window._wrappedFormat === 'post' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/60 border border-white/10'}`;
-      const wrap = document.getElementById('wrapped-preview-wrap');
-      if (wrap && !wrap.classList.contains('hidden')) {
-        previewFlightWrappedCard(year, true);
-      }
-    }
-
-    async function previewFlightWrappedCard(year = 'ALL', forceOpen = false) {
+    async function previewFlightWrappedCard(year = 'ALL') {
       const wrap = document.getElementById('wrapped-preview-wrap');
       const img = document.getElementById('wrapped-preview-img');
       const btn = document.getElementById('wrapped-preview-btn');
       if (!wrap || !img) return;
-      if (!forceOpen && !wrap.classList.contains('hidden')) {
+      if (!wrap.classList.contains('hidden')) {
         wrap.classList.add('hidden');
         if (btn) btn.textContent = '👁️ Preview';
         return;
@@ -4835,7 +4805,7 @@
       wrap.classList.remove('hidden');
       if (btn) btn.textContent = '🔄 Rendering...';
       try {
-        const blob = await renderWrappedStoryBlob(year, window._wrappedFormat || 'story');
+        const blob = await renderWrappedStoryBlob(year);
         if (blob) {
           if (img.dataset.objUrl) URL.revokeObjectURL(img.dataset.objUrl);
           const url = URL.createObjectURL(blob);
@@ -4856,11 +4826,10 @@
         btn.textContent = 'Generating Card...';
       }
       try {
-        const fmt = window._wrappedFormat || 'story';
-        const blob = await renderWrappedStoryBlob(year, fmt);
+        const blob = await renderWrappedStoryBlob(year);
         if (!blob) throw new Error('Could not generate story image');
         const label = year === 'ALL' ? 'all-time' : year;
-        const filename = `flight-wrapped-${label}-${fmt}.png`;
+        const filename = `flight-wrapped-${label}.png`;
         const file = new File([blob], filename, { type: 'image/png' });
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -4885,7 +4854,7 @@
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = '📤 Share Story';
+          btn.textContent = '📤 Share';
         }
       }
     }
@@ -4917,7 +4886,7 @@
             `).join('')}
           </div>
 
-          <div class="rounded-2xl p-4 bg-gradient-to-br from-[#232552] via-[#3A2866] to-[#6D28D9] border border-white/15 space-y-3">
+          <div class="rounded-2xl p-4 bg-gradient-to-br from-[#0F172A] via-[#172033] to-[#1E293B] border border-[#D4AF6A]/30 space-y-3">
             <div class="flex items-center justify-between">
               <div class="text-xs font-bold uppercase tracking-wider text-white/75">${escapeHtml(label)} Highlights</div>
               <span class="px-2.5 py-0.5 rounded-full bg-black/30 text-xs font-bold text-white">${w.rank.emoji} ${escapeHtml(w.rank.title)}</span>
@@ -4991,25 +4960,17 @@
             </button>
           </div>
 
-          <div class="rounded-xl bg-[#141418] border border-white/[0.06] p-2.5 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <button type="button" id="wrapped-fmt-story" onclick="setWrappedFormat('${yr}', 'story')"
-                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${(window._wrappedFormat || 'story') === 'story' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/60 border border-white/10'}">9:16 Story</button>
-                <button type="button" id="wrapped-fmt-post" onclick="setWrappedFormat('${yr}', 'post')"
-                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${window._wrappedFormat === 'post' ? 'bg-periwinkle text-white' : 'bg-[#1A1A20] text-white/60 border border-white/10'}">4:5 Post</button>
-              </div>
-              <button type="button" id="wrapped-preview-btn" onclick="previewFlightWrappedCard('${yr}')"
-                class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white text-[11px] font-bold transition">👁️ Preview</button>
-            </div>
+          <div class="space-y-2.5">
+            <button type="button" id="wrapped-preview-btn" onclick="previewFlightWrappedCard('${yr}')"
+              class="w-full py-2 rounded-xl bg-[#141418] hover:bg-[#1C1C22] border border-white/10 text-white/85 text-xs font-bold transition">👁️ Preview</button>
             <div id="wrapped-preview-wrap" class="hidden">
               <img id="wrapped-preview-img" alt="Wrapped Card Preview" class="w-full max-h-[380px] object-contain rounded-xl border border-white/10 bg-black/40" />
             </div>
           </div>
 
           <button type="button" id="wrapped-share-btn" onclick="shareFlightWrappedCard('${yr}')"
-            class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-fuchsia-600 hover:brightness-110 text-white text-sm font-bold transition">
-            📤 Share Story
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-[#D4AF6A] to-[#B58940] hover:brightness-110 text-[#0B0F17] text-sm font-extrabold transition">
+            📤 Share
           </button>
         </div>
       `);
@@ -5508,7 +5469,7 @@
             <span class="text-[18px] font-bold text-white">Time & Distance</span>
             <div class="flex items-center gap-2">
               <button type="button" onclick="openFlightWrappedModal(selectedStatsYear === 'ALL' ? null : selectedStatsYear)"
-                class="px-2.5 py-1 rounded-full bg-gradient-to-r from-indigo-500/30 to-fuchsia-500/30 border border-indigo-400/40 text-[11px] font-bold text-white hover:brightness-110 transition">
+                class="px-2.5 py-1 rounded-full bg-gradient-to-r from-[#D4AF6A]/20 to-sky-400/15 border border-[#D4AF6A]/40 text-[11px] font-bold text-[#F5E6C8] hover:brightness-110 transition">
                 ✨ Wrapped
               </button>
               <button onclick="exportBackupJson()" class="text-white/50 hover:text-white" title="Export Backup">
