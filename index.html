@@ -207,67 +207,6 @@
       user-select: none;
     }
 
-    /* Silver / White Minimalist Elite Theme */
-    html.theme-silver #bottom-sheet {
-      background: rgba(248, 250, 252, 0.97) !important;
-      border-top: 1px solid rgba(148, 163, 184, 0.45) !important;
-      color: #0F172A !important;
-    }
-    html.theme-silver #sheet-drag-zone > div {
-      background: rgba(100, 116, 139, 0.35) !important;
-    }
-    html.theme-silver .stat-card,
-    html.theme-silver #bottom-sheet .bg-\[\#141417\],
-    html.theme-silver #bottom-sheet .bg-\[\#18181B\],
-    html.theme-silver #bottom-sheet .bg-\[\#1A1A20\],
-    html.theme-silver #bottom-sheet .bg-\[\#1C1C21\],
-    html.theme-silver #bottom-sheet .bg-\[\#1D1D22\],
-    html.theme-silver #bottom-sheet .bg-\[\#242429\] {
-      background-color: #FFFFFF !important;
-      border-color: #E2E8F0 !important;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-    }
-    html.theme-silver #bottom-sheet .text-white {
-      color: #0F172A !important;
-    }
-    html.theme-silver #bottom-sheet .bg-periwinkle,
-    html.theme-silver #bottom-sheet .bg-periwinkle.text-white {
-      color: #FFFFFF !important;
-    }
-    html.theme-silver #bottom-sheet .text-white\/90,
-    html.theme-silver #bottom-sheet .text-white\/85,
-    html.theme-silver #bottom-sheet .text-white\/80 {
-      color: #1E293B !important;
-    }
-    html.theme-silver #bottom-sheet .text-white\/75,
-    html.theme-silver #bottom-sheet .text-white\/70,
-    html.theme-silver #bottom-sheet .text-white\/65,
-    html.theme-silver #bottom-sheet .text-white\/60,
-    html.theme-silver #bottom-sheet .text-white\/55,
-    html.theme-silver #bottom-sheet .text-white\/50,
-    html.theme-silver #bottom-sheet .text-white\/45 {
-      color: #475569 !important;
-    }
-    html.theme-silver #bottom-sheet .text-emerald-400 {
-      color: #059669 !important;
-    }
-    html.theme-silver #bottom-sheet .text-sky-300,
-    html.theme-silver #bottom-sheet .text-sky-400 {
-      color: #0284C7 !important;
-    }
-    html.theme-silver .floating-dock {
-      background: rgba(255, 255, 255, 0.92) !important;
-      border-color: #CBD5E1 !important;
-      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14) !important;
-    }
-    html.theme-silver .dock-item {
-      color: #64748B !important;
-    }
-    html.theme-silver .dock-item.active {
-      background: rgba(110, 117, 247, 0.14) !important;
-      color: #4F46E5 !important;
-    }
-
     .stat-card {
       background: #141417;
       border-radius: 20px;
@@ -555,18 +494,12 @@
 
       <div id="view-profile" class="hidden flex-1 flex flex-col overflow-hidden px-4">
         <div id="profile-main-subview" class="flex-1 overflow-y-auto no-scrollbar pb-28 space-y-3.5">
-          <div class="pt-1 pb-1 flex items-center justify-between gap-2">
+          <div class="pt-1 pb-1 flex items-center justify-between">
             <h1 class="text-[26px] font-bold tracking-tight text-white">Profile</h1>
-            <div class="flex items-center gap-2">
-              <button id="theme-toggle-btn" onclick="toggleUiTheme()"
-                class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 text-white/85 transition">
-                ☀️ Silver
-              </button>
-              <button id="profile-auth-btn" onclick="handleProfileAuthAction()"
-                class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 text-white/85 transition">
-                Sign In
-              </button>
-            </div>
+            <button id="profile-auth-btn" onclick="handleProfileAuthAction()"
+              class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 text-white/85 transition">
+              Sign In
+            </button>
           </div>
 
           <div class="rounded-[24px] bg-[#141417] p-4 border border-white/[0.06] space-y-3.5">
@@ -2057,7 +1990,7 @@
           .backgroundColor('rgba(0,0,0,0)')
           .atmosphereColor('#93C5FD')
           .atmosphereAltitude(0.22)
-          .arcColor(d => d.isActive ? ['rgba(56, 189, 248, 0.90)', 'rgba(168, 85, 247, 0.90)'] : ['rgba(168, 85, 247, 0.85)', 'rgba(236, 72, 153, 0.85)'])
+          .arcColor(d => d.isActive ? 'rgba(56, 189, 248, 0.90)' : 'rgba(168, 85, 247, 0.85)')
           .arcAltitudeAutoScale(0.38)
           .arcStroke(0.34)
           .arcDashLength(d => d.isActive ? 0.5 : 1)
@@ -2094,11 +2027,14 @@
           .htmlElement(d => {
             const el = document.createElement('div');
             el.className = 'globe-plane-pin';
-            if (d.small) el.style.fontSize = '13px';
-            el.textContent = '✈️';
+            const inner = document.createElement('span');
+            inner.style.display = 'inline-block';
+            if (d.small) inner.style.fontSize = '13px';
+            inner.textContent = '✈️';
             if (typeof d.bearing === 'number') {
-              el.style.transform = `rotate(${Math.round(d.bearing - 45)}deg)`;
+              inner.style.transform = `rotate(${Math.round(d.bearing - 45)}deg)`;
             }
+            el.appendChild(inner);
             return el;
           });
 
@@ -2165,12 +2101,12 @@
             .arcColor(d => {
               if (focusedId) {
                 return d.flightId === focusedId
-                  ? ['#FBBF24', '#38BDF8']
-                  : ['rgba(168, 85, 247, 0.14)', 'rgba(236, 72, 153, 0.14)'];
+                  ? '#F8FAFC'
+                  : 'rgba(168, 85, 247, 0.14)';
               }
               return d.isActive
-                ? [`rgba(56, 189, 248, ${arcAlpha})`, `rgba(168, 85, 247, ${arcAlpha})`]
-                : [`rgba(168, 85, 247, ${arcAlpha})`, `rgba(236, 72, 153, ${arcAlpha})`];
+                ? `rgba(56, 189, 248, ${arcAlpha})`
+                : `rgba(168, 85, 247, ${arcAlpha})`;
             })
             .arcStroke(d => focusedId ? (d.flightId === focusedId ? Math.max(arcW * 1.5, 0.55) : 0.14) : arcW);
         }
@@ -2374,7 +2310,6 @@
       updateGlobeControlButtons();
       if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
       let idx = 0;
-      const speedScale = ordered.length > 25 ? Math.max(0.65, 25 / ordered.length) : 1;
       const drawn = [];
       const ptsMap = new Map();
       globeInstance.arcsData([]);
@@ -2410,21 +2345,23 @@
 
         const mid = getGreatCircleMidpoint(o.lat, o.lon, d.lat, d.lon);
         const distMi = f.distanceMi || haversineMiles(o.lat, o.lon, d.lat, d.lon);
-        const flightMs = Math.round(Math.max(600, Math.min(1500, 520 + distMi * 0.22)) * speedScale);
+        const flightMs = Math.round(Math.max(1100, Math.min(2400, 900 + distMi * 0.35)));
         const alt = Math.min(2.35, Math.max(1.35, distMi / 1900));
-        globeInstance.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, Math.min(750, flightMs));
+        globeInstance.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, 850);
         setGlobeStatusPill(`▶ ${idx}/${ordered.length} · ${f.orig} → ${f.dest} (${f.date || ''})`);
 
         const startTs = performance.now();
-        let lastFrameTs = 0;
+        let lastArcTs = 0;
+        let lastPlaneTs = 0;
 
         const tick = (now) => {
           if (!window._globeReplayRunning) return;
           const elapsed = now - startTs;
           const progress = Math.min(1, elapsed / flightMs);
-          if (now - lastFrameTs >= 42 || progress >= 1) {
-            lastFrameTs = now;
-            const cur = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, Math.max(0.03, progress));
+          const cur = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, Math.max(0.03, progress));
+
+          if (now - lastArcTs >= 110 || progress >= 1) {
+            lastArcTs = now;
             const activeArc = {
               flightId: f.id,
               startLat: o.lat, startLng: o.lon,
@@ -2433,11 +2370,14 @@
             };
             globeInstance.arcsData([...drawn, activeArc]);
             if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
-            if (typeof globeInstance.htmlElementsData === 'function') {
-              const bearing = getGreatCircleBearing(cur.lat, cur.lng, d.lat, d.lon);
-              globeInstance.htmlElementsData([{ lat: cur.lat, lng: cur.lng, bearing, small: true }]);
-            }
           }
+
+          if ((now - lastPlaneTs >= 42 || progress >= 1) && typeof globeInstance.htmlElementsData === 'function') {
+            lastPlaneTs = now;
+            const bearing = getGreatCircleBearing(cur.lat, cur.lng, d.lat, d.lon);
+            globeInstance.htmlElementsData([{ lat: cur.lat, lng: cur.lng, bearing, small: true }]);
+          }
+
           if (progress < 1) {
             window._globeReplayRaf = requestAnimationFrame(tick);
           } else {
@@ -2450,7 +2390,7 @@
             ptsMap.set(f.dest, { lat: d.lat, lng: d.lon, name: f.dest });
             globeInstance.arcsData([...drawn]);
             globeInstance.pointsData(Array.from(ptsMap.values()));
-            setTimeout(startNextFlight, 180);
+            setTimeout(startNextFlight, 260);
           }
         };
         window._globeReplayRaf = requestAnimationFrame(tick);
@@ -7116,117 +7056,56 @@
       `);
     }
 
-    const COUNTRY_LANDMARKS = {
-      'France': '🗼',
-      'Spain': '⛪',
-      'United States': '🗽',
-      'United Kingdom': '🕰️',
-      'Italy': '🏛️',
-      'Japan': '🏯',
-      'Mexico': '🗿',
-      'Canada': '🍁',
-      'Germany': '🏰',
-      'Ireland': '☘️',
-      'Netherlands': '🌷',
-      'Switzerland': '🏔️',
-      'Greece': '🏛️',
-      'Portugal': '⛵',
-      'Brazil': '🌴',
-      'Australia': '🦘',
-      'United Arab Emirates': '🕌',
-      'India': '🕌',
-      'Egypt': '🏜️',
-      'Peru': '🦙',
-      'China': '🐉',
-      'South Korea': '🏯',
-      'Turkey': '🕌',
-      'Thailand': '🛕',
-      'Costa Rica': '🦥',
-      'Bahamas': '🐚',
-      'Jamaica': '🌴',
-      'Dominican Republic': '🏖️',
-      'Aruba': '🏝️',
-      'Iceland': '🌋',
-      'Norway': '⛰️',
-      'Sweden': '👑',
-      'Austria': '🎻'
-    };
-
     function openPassportCountryAirports(countryName, flag = '🌍') {
       const completed = typeof getCompletedFlights === 'function' ? getCompletedFlights('ALL') : flights;
       const amap = new Map();
+      let isoCode = '';
       completed.forEach(f => {
         [f.orig, f.dest].forEach(code => {
           const ap = AIRPORTS[code];
           if (!ap) return;
           const norm = normalizeCountryInfo(ap.code, ap.country);
           if (norm.country !== countryName) return;
+          if (!isoCode && norm.code) isoCode = norm.code;
           const prev = amap.get(code) || { code, city: ap.city || '', name: ap.name || '', count: 0 };
           prev.count += 1;
           amap.set(code, prev);
         });
       });
       const ranked = Array.from(amap.values()).sort((a, b) => b.count - a.count);
-      const landmark = COUNTRY_LANDMARKS[countryName] || '🛂';
+      const mapUrl = isoCode && /^[A-Za-z]{2}$/.test(isoCode)
+        ? `https://raw.githubusercontent.com/djaiss/mapsicon/master/all/${isoCode.toLowerCase()}/vector.svg`
+        : '';
       openModal(`
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
+        <div class="relative overflow-hidden space-y-4">
+          ${mapUrl ? `<img src="${mapUrl}" alt="" onerror="this.style.display='none'"
+            class="pointer-events-none select-none absolute right-0 top-10 w-56 h-56 object-contain opacity-[0.10] invert" />` : ''}
+          <div class="relative flex items-center justify-between">
             <button type="button" onclick="openPassportModal()" class="text-xs font-bold text-periwinkle hover:text-white transition">← Passport</button>
             <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
-
-          <div class="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#E2E8F0] text-[#0F172A] border-2 border-[#CBD5E1] shadow-2xl p-4 space-y-3.5">
-            <div class="pointer-events-none select-none absolute -right-4 -bottom-4 text-[130px] leading-none opacity-[0.11] rotate-[-8deg]">${landmark}</div>
-
-            <div class="relative flex items-start justify-between gap-2 border-b border-slate-300/80 pb-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="text-3xl shrink-0">${flag}</span>
+          <div class="relative flex items-center gap-3">
+            <span class="text-3xl">${flag}</span>
+            <div>
+              <h2 class="text-lg font-extrabold text-white">${escapeHtml(countryName)}</h2>
+              <p class="text-xs text-white/55">${ranked.length} airport${ranked.length === 1 ? '' : 's'} visited</p>
+            </div>
+          </div>
+          <div class="relative space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+            ${ranked.map(a => `
+              <button type="button" onclick="openGlobeAirportPeek('${escapeHtml(a.code)}')"
+                class="w-full text-left rounded-xl bg-[#1A1A20]/90 hover:bg-[#23232B] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2 transition">
                 <div class="min-w-0">
-                  <div class="text-[9px] font-extrabold uppercase tracking-[0.22em] text-slate-500">Passport · Entry Visa</div>
-                  <h2 class="text-lg font-extrabold text-slate-900 truncate">${escapeHtml(countryName)}</h2>
+                  <div class="text-sm font-bold text-white truncate">${escapeHtml(a.code)}${a.city ? ` · ${escapeHtml(a.city)}` : ''}</div>
+                  ${a.name ? `<div class="text-[11px] text-white/45 truncate">${escapeHtml(a.name)}</div>` : ''}
                 </div>
-              </div>
-              <div class="shrink-0 w-14 h-14 rounded-full border-2 border-dashed border-indigo-600/50 bg-indigo-50/70 flex flex-col items-center justify-center rotate-[-10deg]">
-                <span class="text-[8px] font-black uppercase tracking-wider text-indigo-700">${ranked.length} PORT${ranked.length === 1 ? '' : 'S'}</span>
-                <span class="text-sm leading-none mt-0.5">${landmark}</span>
-              </div>
-            </div>
-
-            <div class="relative space-y-2 max-h-[52vh] overflow-y-auto pr-1">
-              ${ranked.map(a => `
-                <button type="button" onclick="openGlobeAirportPeek('${escapeHtml(a.code)}')"
-                  class="w-full text-left rounded-xl bg-white/90 hover:bg-white border border-slate-200/90 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2 transition">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-2">
-                      <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-extrabold tracking-wide">${escapeHtml(a.code)}</span>
-                      <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(a.city || a.code)}</span>
-                    </div>
-                    ${a.name ? `<div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(a.name)}</div>` : ''}
-                  </div>
-                  <span class="text-xs font-extrabold text-emerald-600 shrink-0">${a.count} visit${a.count === 1 ? '' : 's'} →</span>
-                </button>
-              `).join('') || '<p class="text-xs text-slate-500">No airports found.</p>'}
-            </div>
+                <span class="text-xs font-bold text-emerald-400 shrink-0">${a.count} visit${a.count === 1 ? '' : 's'} →</span>
+              </button>
+            `).join('') || '<p class="text-xs text-white/55">No airports found.</p>'}
           </div>
         </div>
       `);
     }
-
-    function applyUiTheme(mode) {
-      const m = mode === 'silver' ? 'silver' : 'dark';
-      document.documentElement.classList.toggle('theme-silver', m === 'silver');
-      localStorage.setItem('fbs_ui_theme', m);
-      const btn = document.getElementById('theme-toggle-btn');
-      if (btn) {
-        btn.textContent = m === 'silver' ? '🌙 Dark' : '☀️ Silver';
-      }
-    }
-
-    function toggleUiTheme() {
-      const cur = localStorage.getItem('fbs_ui_theme') === 'silver' ? 'silver' : 'dark';
-      applyUiTheme(cur === 'silver' ? 'dark' : 'silver');
-    }
-    applyUiTheme(localStorage.getItem('fbs_ui_theme') || 'dark');
 
     function escapeHtml(str) {
       return str

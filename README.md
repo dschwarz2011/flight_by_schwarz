@@ -74,9 +74,9 @@ Live app: **https://dschwarz2011.github.io/flight_by_schwarz/**
 - **Dynamic US State Resolution**: Reads `iso_region` (`US-XX`) from OurAirports CSV so all US airports (including regional airports) count toward **US States Explored**.
 - **14 Adventure Scopes & Ranks**: Clickable scope cards (Continents, Countries, US States, Mediterranean, LatAm/Caribbean, Islands, Arctic, Southern Hemisphere, Safari, Desert & Canyon, Transatlantic, Widebody, Fleet Variety, Front of Cabin) showing completed items vs. what remains, filterable by year.
 - **Flight Wrapped & Story Sharing**: Year-in-Review modal (accessible from **Flight Stats** and **Travel Ranks & Scopes**) with flights, miles, hours, Earth laps, International vs. Domestic split, Peak Month, New Countries & Airports unlocked (clickable), Top 3 Airlines, Top 3 Longest Flights, Top 3 Domestic & International Airports, inline card preview, and one-tap **Share** for Instagram Stories (with a live globe backdrop).
-- **Passport Country Booklet**: Clicking any country in **Passport** opens a white/silver passport page with a country landmark watermark and scrollable list of all visited airports in that country.
+- **Passport Country View**: Clicking any country in **Passport** shows a country map watermark and scrollable list of all visited airports in that country.
 - **Airports & Lounge Lookup**: Geolocation-aware nearby airports tab with quick links to **Chase Sapphire Lounge**, **AA Admirals Club**, and **Priority Pass** (plus direct layover lounge shortcuts on multi-leg trips).
-- **Appearance & Captain Avatars**: Switch between **Dark** and **Silver / White** minimalist themes in Profile, with user-specific golden retriever avatars on login.
+- **User-specific Captain Avatar**: Automatically switches between Dmitriy's and Brittany's custom golden retriever icons on login, with tap-to-enlarge profile modal.
 
 ---
 
