@@ -32,8 +32,8 @@
             surface: '#111113',
             card: '#18181B',
             cardElevated: '#222226',
-            periwinkle: '#4A80C4',
-            periwinkleDim: '#1D293B',
+            periwinkle: '#6E75F7',
+            periwinkleDim: '#232544',
             emeraldStatus: '#34D399'
           }
         }
@@ -171,8 +171,8 @@
     }
 
     .dock-item.active {
-      background: rgba(74, 128, 196, 0.22);
-      color: #60A5FA;
+      background: rgba(110, 117, 247, 0.22);
+      color: #6E75F7;
     }
 
     .dock-add-btn {
@@ -180,12 +180,12 @@
       width: 54px;
       height: 54px;
       border-radius: 18px;
-      background: #4A80C4;
+      background: #6E75F7;
       color: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 10px 26px rgba(74, 128, 196, 0.38);
+      box-shadow: 0 10px 26px rgba(110, 117, 247, 0.45);
       transition: transform 0.16s ease, background 0.16s ease;
       cursor: pointer;
       flex-shrink: 0;
@@ -205,6 +205,67 @@
       filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.95));
       pointer-events: none;
       user-select: none;
+    }
+
+    /* Silver / White Minimalist Elite Theme */
+    html.theme-silver #bottom-sheet {
+      background: rgba(248, 250, 252, 0.97) !important;
+      border-top: 1px solid rgba(148, 163, 184, 0.45) !important;
+      color: #0F172A !important;
+    }
+    html.theme-silver #sheet-drag-zone > div {
+      background: rgba(100, 116, 139, 0.35) !important;
+    }
+    html.theme-silver .stat-card,
+    html.theme-silver #bottom-sheet .bg-\[\#141417\],
+    html.theme-silver #bottom-sheet .bg-\[\#18181B\],
+    html.theme-silver #bottom-sheet .bg-\[\#1A1A20\],
+    html.theme-silver #bottom-sheet .bg-\[\#1C1C21\],
+    html.theme-silver #bottom-sheet .bg-\[\#1D1D22\],
+    html.theme-silver #bottom-sheet .bg-\[\#242429\] {
+      background-color: #FFFFFF !important;
+      border-color: #E2E8F0 !important;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    html.theme-silver #bottom-sheet .text-white {
+      color: #0F172A !important;
+    }
+    html.theme-silver #bottom-sheet .bg-periwinkle,
+    html.theme-silver #bottom-sheet .bg-periwinkle.text-white {
+      color: #FFFFFF !important;
+    }
+    html.theme-silver #bottom-sheet .text-white\/90,
+    html.theme-silver #bottom-sheet .text-white\/85,
+    html.theme-silver #bottom-sheet .text-white\/80 {
+      color: #1E293B !important;
+    }
+    html.theme-silver #bottom-sheet .text-white\/75,
+    html.theme-silver #bottom-sheet .text-white\/70,
+    html.theme-silver #bottom-sheet .text-white\/65,
+    html.theme-silver #bottom-sheet .text-white\/60,
+    html.theme-silver #bottom-sheet .text-white\/55,
+    html.theme-silver #bottom-sheet .text-white\/50,
+    html.theme-silver #bottom-sheet .text-white\/45 {
+      color: #475569 !important;
+    }
+    html.theme-silver #bottom-sheet .text-emerald-400 {
+      color: #059669 !important;
+    }
+    html.theme-silver #bottom-sheet .text-sky-300,
+    html.theme-silver #bottom-sheet .text-sky-400 {
+      color: #0284C7 !important;
+    }
+    html.theme-silver .floating-dock {
+      background: rgba(255, 255, 255, 0.92) !important;
+      border-color: #CBD5E1 !important;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14) !important;
+    }
+    html.theme-silver .dock-item {
+      color: #64748B !important;
+    }
+    html.theme-silver .dock-item.active {
+      background: rgba(110, 117, 247, 0.14) !important;
+      color: #4F46E5 !important;
     }
 
     .stat-card {
@@ -285,7 +346,7 @@
 
     <div class="relative flex flex-col items-center text-center px-6">
       <div class="relative">
-        <div class="absolute -inset-3 rounded-[34px] bg-gradient-to-tr from-[#D4AF6A]/25 via-sky-400/20 to-[#1E293B]/40 blur-xl"></div>
+        <div class="absolute -inset-3 rounded-[34px] bg-gradient-to-tr from-sky-400/30 via-periwinkle/35 to-fuchsia-500/30 blur-xl"></div>
         <img id="splash-avatar-img" src="icon-512.png" alt="Flight By Schwarz"
           class="relative w-28 h-28 rounded-[28px] object-cover border-2 border-white/20 shadow-2xl" />
       </div>
@@ -293,7 +354,7 @@
       <h1 class="mt-1.5 text-2xl font-extrabold tracking-tight text-white">Flight By Schwarz</h1>
       <p id="splash-status-text" class="mt-1.5 text-xs text-white/55">Preparing 3D globe &amp; itinerary...</p>
       <div class="mt-6 w-48 h-1 rounded-full bg-white/10 overflow-hidden">
-        <div class="splash-progress-bar h-full w-24 rounded-full bg-gradient-to-r from-[#D4AF6A] via-sky-300 to-[#D4AF6A]"></div>
+        <div class="splash-progress-bar h-full w-24 rounded-full bg-gradient-to-r from-sky-400 via-periwinkle to-fuchsia-400"></div>
       </div>
     </div>
   </div>
@@ -494,12 +555,18 @@
 
       <div id="view-profile" class="hidden flex-1 flex flex-col overflow-hidden px-4">
         <div id="profile-main-subview" class="flex-1 overflow-y-auto no-scrollbar pb-28 space-y-3.5">
-          <div class="pt-1 pb-1 flex items-center justify-between">
+          <div class="pt-1 pb-1 flex items-center justify-between gap-2">
             <h1 class="text-[26px] font-bold tracking-tight text-white">Profile</h1>
-            <button id="profile-auth-btn" onclick="handleProfileAuthAction()"
-              class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 text-white/85 transition">
-              Sign In
-            </button>
+            <div class="flex items-center gap-2">
+              <button id="theme-toggle-btn" onclick="toggleUiTheme()"
+                class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 text-white/85 transition">
+                ☀️ Silver
+              </button>
+              <button id="profile-auth-btn" onclick="handleProfileAuthAction()"
+                class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 text-white/85 transition">
+                Sign In
+              </button>
+            </div>
           </div>
 
           <div class="rounded-[24px] bg-[#141417] p-4 border border-white/[0.06] space-y-3.5">
@@ -1990,7 +2057,7 @@
           .backgroundColor('rgba(0,0,0,0)')
           .atmosphereColor('#93C5FD')
           .atmosphereAltitude(0.22)
-          .arcColor(d => d.isActive ? ['rgba(125, 211, 252, 0.90)', 'rgba(186, 230, 253, 0.95)'] : ['rgba(212, 175, 106, 0.85)', 'rgba(229, 198, 138, 0.85)'])
+          .arcColor(d => d.isActive ? ['rgba(56, 189, 248, 0.90)', 'rgba(168, 85, 247, 0.90)'] : ['rgba(168, 85, 247, 0.85)', 'rgba(236, 72, 153, 0.85)'])
           .arcAltitudeAutoScale(0.38)
           .arcStroke(0.34)
           .arcDashLength(d => d.isActive ? 0.5 : 1)
@@ -2098,12 +2165,12 @@
             .arcColor(d => {
               if (focusedId) {
                 return d.flightId === focusedId
-                  ? ['#F5D08A', '#FFF1C9']
-                  : ['rgba(212, 175, 106, 0.14)', 'rgba(212, 175, 106, 0.14)'];
+                  ? ['#FBBF24', '#38BDF8']
+                  : ['rgba(168, 85, 247, 0.14)', 'rgba(236, 72, 153, 0.14)'];
               }
               return d.isActive
-                ? [`rgba(125, 211, 252, ${arcAlpha})`, `rgba(186, 230, 253, ${arcAlpha})`]
-                : [`rgba(212, 175, 106, ${arcAlpha})`, `rgba(229, 198, 138, ${arcAlpha})`];
+                ? [`rgba(56, 189, 248, ${arcAlpha})`, `rgba(168, 85, 247, ${arcAlpha})`]
+                : [`rgba(168, 85, 247, ${arcAlpha})`, `rgba(236, 72, 153, ${arcAlpha})`];
             })
             .arcStroke(d => focusedId ? (d.flightId === focusedId ? Math.max(arcW * 1.5, 0.55) : 0.14) : arcW);
         }
@@ -2265,6 +2332,16 @@
       };
     }
 
+    function getGreatCircleBearing(lat1, lon1, lat2, lon2) {
+      const toRad = d => (d * Math.PI) / 180;
+      const toDeg = r => (r * 180) / Math.PI;
+      const φ1 = toRad(lat1), φ2 = toRad(lat2);
+      const Δλ = toRad(lon2 - lon1);
+      const y = Math.sin(Δλ) * Math.cos(φ2);
+      const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+      return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+
     function getGreatCircleMidpoint(lat1, lon1, lat2, lon2) {
       return getGreatCirclePoint(lat1, lon1, lat2, lon2, 0.5);
     }
@@ -2297,7 +2374,7 @@
       updateGlobeControlButtons();
       if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
       let idx = 0;
-      const perFlightMs = Math.max(420, Math.min(950, Math.round(18000 / ordered.length)));
+      const speedScale = ordered.length > 25 ? Math.max(0.65, 25 / ordered.length) : 1;
       const drawn = [];
       const ptsMap = new Map();
       globeInstance.arcsData([]);
@@ -2333,8 +2410,9 @@
 
         const mid = getGreatCircleMidpoint(o.lat, o.lon, d.lat, d.lon);
         const distMi = f.distanceMi || haversineMiles(o.lat, o.lon, d.lat, d.lon);
+        const flightMs = Math.round(Math.max(600, Math.min(1500, 520 + distMi * 0.22)) * speedScale);
         const alt = Math.min(2.35, Math.max(1.35, distMi / 1900));
-        globeInstance.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, Math.min(700, perFlightMs));
+        globeInstance.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, Math.min(750, flightMs));
         setGlobeStatusPill(`▶ ${idx}/${ordered.length} · ${f.orig} → ${f.dest} (${f.date || ''})`);
 
         const startTs = performance.now();
@@ -2343,7 +2421,7 @@
         const tick = (now) => {
           if (!window._globeReplayRunning) return;
           const elapsed = now - startTs;
-          const progress = Math.min(1, elapsed / perFlightMs);
+          const progress = Math.min(1, elapsed / flightMs);
           if (now - lastFrameTs >= 42 || progress >= 1) {
             lastFrameTs = now;
             const cur = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, Math.max(0.03, progress));
@@ -2356,8 +2434,7 @@
             globeInstance.arcsData([...drawn, activeArc]);
             if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
             if (typeof globeInstance.htmlElementsData === 'function') {
-              const nextPt = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, Math.min(1, progress + 0.03));
-              const bearing = Math.atan2(nextPt.lng - cur.lng, nextPt.lat - cur.lat) * (180 / Math.PI);
+              const bearing = getGreatCircleBearing(cur.lat, cur.lng, d.lat, d.lon);
               globeInstance.htmlElementsData([{ lat: cur.lat, lng: cur.lng, bearing, small: true }]);
             }
           }
@@ -2373,7 +2450,7 @@
             ptsMap.set(f.dest, { lat: d.lat, lng: d.lon, name: f.dest });
             globeInstance.arcsData([...drawn]);
             globeInstance.pointsData(Array.from(ptsMap.values()));
-            setTimeout(startNextFlight, 110);
+            setTimeout(startNextFlight, 180);
           }
         };
         window._globeReplayRaf = requestAnimationFrame(tick);
@@ -2468,10 +2545,9 @@
         const ph = typeof getActiveFlightPhase === 'function' ? getActiveFlightPhase(f) : null;
         if (!ph || !ph.isInFlight) return;
         const t = Math.max(0.05, Math.min(0.95, (ph.progressPct || 50) / 100));
-        const lat = o.lat + (d.lat - o.lat) * t;
-        const lng = o.lon + (d.lon - o.lon) * t;
-        const bearing = Math.atan2(d.lon - o.lon, d.lat - o.lat) * (180 / Math.PI);
-        markers.push({ lat, lng, bearing, flightNo: f.flightNo });
+        const pt = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, t);
+        const bearing = getGreatCircleBearing(pt.lat, pt.lng, d.lat, d.lon);
+        markers.push({ lat: pt.lat, lng: pt.lng, bearing, flightNo: f.flightNo });
       });
       return markers;
     }
@@ -2487,7 +2563,7 @@
       const replayBtn = selectedGlobeYear !== 'ALL' ? `<button onclick="toggleGlobeReplay()"
         class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 backdrop-blur-md transition ${(window._globeReplayRunning || window._globeReplayTimer)
           ? 'bg-rose-500 text-white shadow-md'
-          : 'bg-[#18181C]/90 text-[#F5E6C8] border border-[#D4AF6A]/40 hover:text-white'
+          : 'bg-[#18181C]/90 text-sky-300 border border-sky-400/30 hover:text-white'
         }">${(window._globeReplayRunning || window._globeReplayTimer) ? '⏹ Stop' : '▶ Replay'}</button>` : '';
       bar.innerHTML = replayBtn + options.map(y => {
         const active = selectedGlobeYear === y;
@@ -4321,7 +4397,7 @@
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="openFlightWrappedModal('${wrappedTargetYear}')"
-                class="px-2.5 py-1.5 rounded-full bg-gradient-to-r from-[#D4AF6A]/20 to-sky-400/15 border border-[#D4AF6A]/40 text-[11px] font-bold text-[#F5E6C8] hover:brightness-110 transition">✨ Wrapped</button>
+                class="px-2.5 py-1.5 rounded-full bg-gradient-to-r from-indigo-500/30 to-fuchsia-500/30 border border-indigo-400/40 text-[11px] font-bold text-white hover:brightness-110 transition">✨ Wrapped</button>
               <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
             </div>
           </div>
@@ -4586,9 +4662,9 @@
       const ctx = canvas.getContext('2d');
 
       const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, '#090D16');
-      grad.addColorStop(0.5, '#111827');
-      grad.addColorStop(1, '#1B2436');
+      grad.addColorStop(0, '#0D0E1D');
+      grad.addColorStop(0.45, '#1E1B4B');
+      grad.addColorStop(1, '#3B0764');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
 
@@ -4609,7 +4685,7 @@
       } catch (_) {}
 
       // Subtle orbital arcs
-      ctx.strokeStyle = 'rgba(212, 175, 106, 0.14)';
+      ctx.strokeStyle = 'rgba(165, 171, 255, 0.12)';
       ctx.lineWidth = 3;
       [520, 740, 960].forEach(r => {
         ctx.beginPath();
@@ -4640,7 +4716,7 @@
         ctx.clip();
         ctx.drawImage(img, 460, 125, 160, 160);
         ctx.restore();
-        ctx.strokeStyle = 'rgba(212, 175, 106, 0.85)';
+        ctx.strokeStyle = 'rgba(110, 117, 247, 0.85)';
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.arc(540, 205, 82, 0, Math.PI * 2);
@@ -4648,7 +4724,7 @@
       } catch (_) {}
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#D4AF6A';
+      ctx.fillStyle = '#A5ABFF';
       ctx.font = '700 28px Inter, system-ui, sans-serif';
       ctx.fillText(`✨ ${label} FLIGHT WRAPPED`, 540, 342);
 
@@ -4959,7 +5035,7 @@
             `).join('')}
           </div>
 
-          <div class="rounded-2xl p-4 bg-gradient-to-br from-[#0F172A] via-[#172033] to-[#1E293B] border border-[#D4AF6A]/30 space-y-3">
+          <div class="rounded-2xl p-4 bg-gradient-to-br from-[#232552] via-[#3A2866] to-[#6D28D9] border border-white/15 space-y-3">
             <div class="flex items-center justify-between">
               <div class="text-xs font-bold uppercase tracking-wider text-white/75">${escapeHtml(label)} Highlights</div>
               <span class="px-2.5 py-0.5 rounded-full bg-black/30 text-xs font-bold text-white">${w.rank.emoji} ${escapeHtml(w.rank.title)}</span>
@@ -5042,7 +5118,7 @@
           </div>
 
           <button type="button" id="wrapped-share-btn" onclick="shareFlightWrappedCard('${yr}')"
-            class="w-full py-3 rounded-xl bg-gradient-to-r from-[#D4AF6A] to-[#B58940] hover:brightness-110 text-[#0B0F17] text-sm font-extrabold transition">
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-fuchsia-600 hover:brightness-110 text-white text-sm font-bold transition">
             📤 Share
           </button>
         </div>
@@ -5542,7 +5618,7 @@
             <span class="text-[18px] font-bold text-white">Time & Distance</span>
             <div class="flex items-center gap-2">
               <button type="button" onclick="openFlightWrappedModal(selectedStatsYear === 'ALL' ? null : selectedStatsYear)"
-                class="px-2.5 py-1 rounded-full bg-gradient-to-r from-[#D4AF6A]/20 to-sky-400/15 border border-[#D4AF6A]/40 text-[11px] font-bold text-[#F5E6C8] hover:brightness-110 transition">
+                class="px-2.5 py-1 rounded-full bg-gradient-to-r from-indigo-500/30 to-fuchsia-500/30 border border-indigo-400/40 text-[11px] font-bold text-white hover:brightness-110 transition">
                 ✨ Wrapped
               </button>
               <button onclick="exportBackupJson()" class="text-white/50 hover:text-white" title="Export Backup">
@@ -7040,6 +7116,42 @@
       `);
     }
 
+    const COUNTRY_LANDMARKS = {
+      'France': '🗼',
+      'Spain': '⛪',
+      'United States': '🗽',
+      'United Kingdom': '🕰️',
+      'Italy': '🏛️',
+      'Japan': '🏯',
+      'Mexico': '🗿',
+      'Canada': '🍁',
+      'Germany': '🏰',
+      'Ireland': '☘️',
+      'Netherlands': '🌷',
+      'Switzerland': '🏔️',
+      'Greece': '🏛️',
+      'Portugal': '⛵',
+      'Brazil': '🌴',
+      'Australia': '🦘',
+      'United Arab Emirates': '🕌',
+      'India': '🕌',
+      'Egypt': '🏜️',
+      'Peru': '🦙',
+      'China': '🐉',
+      'South Korea': '🏯',
+      'Turkey': '🕌',
+      'Thailand': '🛕',
+      'Costa Rica': '🦥',
+      'Bahamas': '🐚',
+      'Jamaica': '🌴',
+      'Dominican Republic': '🏖️',
+      'Aruba': '🏝️',
+      'Iceland': '🌋',
+      'Norway': '⛰️',
+      'Sweden': '👑',
+      'Austria': '🎻'
+    };
+
     function openPassportCountryAirports(countryName, flag = '🌍') {
       const completed = typeof getCompletedFlights === 'function' ? getCompletedFlights('ALL') : flights;
       const amap = new Map();
@@ -7055,34 +7167,66 @@
         });
       });
       const ranked = Array.from(amap.values()).sort((a, b) => b.count - a.count);
+      const landmark = COUNTRY_LANDMARKS[countryName] || '🛂';
       openModal(`
-        <div class="space-y-4">
+        <div class="space-y-3">
           <div class="flex items-center justify-between">
             <button type="button" onclick="openPassportModal()" class="text-xs font-bold text-periwinkle hover:text-white transition">← Passport</button>
             <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
           </div>
-          <div class="flex items-center gap-3">
-            <span class="text-3xl">${flag}</span>
-            <div>
-              <h2 class="text-lg font-extrabold text-white">${escapeHtml(countryName)}</h2>
-              <p class="text-xs text-white/55">${ranked.length} airport${ranked.length === 1 ? '' : 's'} visited</p>
-            </div>
-          </div>
-          <div class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
-            ${ranked.map(a => `
-              <button type="button" onclick="openGlobeAirportPeek('${escapeHtml(a.code)}')"
-                class="w-full text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2 transition">
+
+          <div class="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#E2E8F0] text-[#0F172A] border-2 border-[#CBD5E1] shadow-2xl p-4 space-y-3.5">
+            <div class="pointer-events-none select-none absolute -right-4 -bottom-4 text-[130px] leading-none opacity-[0.11] rotate-[-8deg]">${landmark}</div>
+
+            <div class="relative flex items-start justify-between gap-2 border-b border-slate-300/80 pb-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="text-3xl shrink-0">${flag}</span>
                 <div class="min-w-0">
-                  <div class="text-sm font-bold text-white truncate">${escapeHtml(a.code)}${a.city ? ` · ${escapeHtml(a.city)}` : ''}</div>
-                  ${a.name ? `<div class="text-[11px] text-white/45 truncate">${escapeHtml(a.name)}</div>` : ''}
+                  <div class="text-[9px] font-extrabold uppercase tracking-[0.22em] text-slate-500">Passport · Entry Visa</div>
+                  <h2 class="text-lg font-extrabold text-slate-900 truncate">${escapeHtml(countryName)}</h2>
                 </div>
-                <span class="text-xs font-bold text-emerald-400 shrink-0">${a.count} visit${a.count === 1 ? '' : 's'} →</span>
-              </button>
-            `).join('') || '<p class="text-xs text-white/55">No airports found.</p>'}
+              </div>
+              <div class="shrink-0 w-14 h-14 rounded-full border-2 border-dashed border-indigo-600/50 bg-indigo-50/70 flex flex-col items-center justify-center rotate-[-10deg]">
+                <span class="text-[8px] font-black uppercase tracking-wider text-indigo-700">${ranked.length} PORT${ranked.length === 1 ? '' : 'S'}</span>
+                <span class="text-sm leading-none mt-0.5">${landmark}</span>
+              </div>
+            </div>
+
+            <div class="relative space-y-2 max-h-[52vh] overflow-y-auto pr-1">
+              ${ranked.map(a => `
+                <button type="button" onclick="openGlobeAirportPeek('${escapeHtml(a.code)}')"
+                  class="w-full text-left rounded-xl bg-white/90 hover:bg-white border border-slate-200/90 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2 transition">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-extrabold tracking-wide">${escapeHtml(a.code)}</span>
+                      <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(a.city || a.code)}</span>
+                    </div>
+                    ${a.name ? `<div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(a.name)}</div>` : ''}
+                  </div>
+                  <span class="text-xs font-extrabold text-emerald-600 shrink-0">${a.count} visit${a.count === 1 ? '' : 's'} →</span>
+                </button>
+              `).join('') || '<p class="text-xs text-slate-500">No airports found.</p>'}
+            </div>
           </div>
         </div>
       `);
     }
+
+    function applyUiTheme(mode) {
+      const m = mode === 'silver' ? 'silver' : 'dark';
+      document.documentElement.classList.toggle('theme-silver', m === 'silver');
+      localStorage.setItem('fbs_ui_theme', m);
+      const btn = document.getElementById('theme-toggle-btn');
+      if (btn) {
+        btn.textContent = m === 'silver' ? '🌙 Dark' : '☀️ Silver';
+      }
+    }
+
+    function toggleUiTheme() {
+      const cur = localStorage.getItem('fbs_ui_theme') === 'silver' ? 'silver' : 'dark';
+      applyUiTheme(cur === 'silver' ? 'dark' : 'silver');
+    }
+    applyUiTheme(localStorage.getItem('fbs_ui_theme') || 'dark');
 
     function escapeHtml(str) {
       return str
