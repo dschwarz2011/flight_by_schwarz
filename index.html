@@ -2256,9 +2256,36 @@
       }
       if (!globeInstance || selectedGlobeYear === 'ALL') return;
       const { pool } = applyFlightsFilters(flights, selectedGlobeYear);
+      const parseDepMs = (f) => {
+        const base = Date.parse((f.date || '2000-01-01') + 'T00:00:00Z') || 0;
+        const s = (f.depTime || '').trim();
+        let mins = 12 * 60;
+        const ampm = s.match(/^(\d{1,2}):(\d{2})\s*([AP]M)$/i);
+        if (ampm) {
+          let h = parseInt(ampm[1], 10) % 12;
+          if (ampm[3].toUpperCase() === 'PM') h += 12;
+          mins = h * 60 + parseInt(ampm[2], 10);
+        } else {
+          const m24 = s.match(/^(\d{1,2}):(\d{2})/);
+          if (m24) mins = parseInt(m24[1], 10) * 60 + parseInt(m24[2], 10);
+        }
+        return base + mins * 60000;
+      };
       const ordered = [...pool]
         .filter(f => AIRPORTS[f.orig] && AIRPORTS[f.dest])
-        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        .sort((a, b) => {
+          const dc = (a.date || '').localeCompare(b.date || '');
+          if (dc !== 0) return dc;
+          if (!a.depTime || !b.depTime) {
+            if (a.dest === b.orig && b.dest !== a.orig) return -1;
+            if (b.dest === a.orig && a.dest !== b.orig) return 1;
+          }
+          const diff = parseDepMs(a) - parseDepMs(b);
+          if (diff !== 0) return diff;
+          if (a.dest === b.orig && b.dest !== a.orig) return -1;
+          if (b.dest === a.orig && a.dest !== b.orig) return 1;
+          return 0;
+        });
       if (!ordered.length) {
         showToast('No flights to replay in this year');
         return;
