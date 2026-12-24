@@ -333,7 +333,7 @@
       <div id="globe-status-pill"
         class="hidden absolute top-[134px] left-4 z-10 px-3 py-1.5 rounded-full bg-[#18181C]/92 backdrop-blur-md border border-periwinkle/40 text-[11px] font-bold text-white flex items-center gap-2 shadow-lg">
         <span id="globe-status-text"></span>
-        <button type="button" onclick="clearGlobeFocusAndReplay()" class="text-white/60 hover:text-white">✕</button>
+        <button type="button" onclick="clearGlobeFocusAndReplay(true)" class="px-1.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] text-white">← Back</button>
       </div>
     </div>
 
@@ -2002,6 +2002,24 @@
           .onPointClick(pt => {
             if (pt && pt.name) openGlobeAirportPeek(pt.name);
           })
+          .onGlobeClick(({ lat, lng }) => {
+            const pts = window._globePointsList || [];
+            if (!pts.length || typeof lat !== 'number' || typeof lng !== 'number') return;
+            const alt = globeInstance?.pointOfView()?.altitude ?? 1.95;
+            const maxMiles = Math.max(45, alt * 135);
+            let closest = null;
+            let bestDist = Infinity;
+            for (const p of pts) {
+              const d = haversineMiles(lat, lng, p.lat, p.lng);
+              if (d < bestDist) {
+                bestDist = d;
+                closest = p;
+              }
+            }
+            if (closest && bestDist <= maxMiles) {
+              openGlobeAirportPeek(closest.name);
+            }
+          })
           .htmlElementsData([])
           .htmlLat('lat')
           .htmlLng('lng')
@@ -2174,29 +2192,39 @@
       renderGlobeYearBar();
     }
 
-    function clearGlobeFocusAndReplay() {
+    function clearGlobeFocusAndReplay(restoreSheet = false) {
       stopGlobeReplay();
+      const prevId = window._focusedFlightId;
+      const fromDetail = Boolean(window._focusedFromDetail);
       window._focusedFlightId = null;
+      window._focusedFromDetail = false;
       setGlobeStatusPill('');
       updateGlobeRoutes();
+      if (restoreSheet && sheet.classList.contains('collapsed')) {
+        setSheetMode('default');
+        if (fromDetail && prevId) {
+          setTimeout(() => openFlightDetail(prevId), 120);
+        }
+      }
     }
 
     function toggleGlobeReplay() {
       if (window._globeReplayTimer) {
-        clearGlobeFocusAndReplay();
+        clearGlobeFocusAndReplay(false);
         return;
       }
-      if (!globeInstance) return;
+      if (!globeInstance || selectedGlobeYear === 'ALL') return;
       const { pool } = applyFlightsFilters(flights, selectedGlobeYear);
       const ordered = [...pool]
         .filter(f => AIRPORTS[f.orig] && AIRPORTS[f.dest])
         .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
       if (!ordered.length) {
-        showToast('No flights to replay in this view');
+        showToast('No flights to replay in this year');
         return;
       }
       window._focusedFlightId = null;
-      if (!isSheetCollapsed) toggleSheetCollapse();
+      window._focusedFromDetail = false;
+      if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
       let idx = 0;
       const stepMs = Math.max(65, Math.min(260, Math.round(4500 / ordered.length)));
       const drawn = [];
@@ -2204,6 +2232,12 @@
       globeInstance.arcsData([]);
       globeInstance.pointsData([]);
       renderGlobeYearBar();
+      setTimeout(() => {
+        if (globeInstance) {
+          const firstOrig = AIRPORTS[ordered[0].orig];
+          if (firstOrig) globeInstance.pointOfView({ lat: firstOrig.lat, lng: firstOrig.lon, altitude: 2.0 }, 500);
+        }
+      }, 100);
       window._globeReplayTimer = setInterval(() => {
         if (idx >= ordered.length) {
           clearInterval(window._globeReplayTimer);
@@ -2229,7 +2263,7 @@
       }, stepMs);
     }
 
-    function focusFlightOnGlobe(flightId) {
+    function focusFlightOnGlobe(flightId, fromDetail = false) {
       const f = flights.find(x => x.id === flightId);
       if (!f || !globeInstance) return;
       const o = AIRPORTS[f.orig];
@@ -2237,12 +2271,15 @@
       if (!o || !d) return;
       stopGlobeReplay();
       window._focusedFlightId = f.id;
-      if (!isSheetCollapsed) toggleSheetCollapse();
+      window._focusedFromDetail = Boolean(fromDetail);
+      if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
       const midLat = (o.lat + d.lat) / 2;
       const midLng = (o.lon + d.lon) / 2;
       const distMi = f.distanceMi || haversineMiles(o.lat, o.lon, d.lat, d.lon);
       const alt = Math.min(1.85, Math.max(0.7, distMi / 2800));
-      globeInstance.pointOfView({ lat: midLat, lng: midLng, altitude: alt }, 900);
+      setTimeout(() => {
+        if (globeInstance) globeInstance.pointOfView({ lat: midLat, lng: midLng, altitude: alt }, 900);
+      }, 120);
       if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
       setGlobeStatusPill(`✈️ ${f.orig} → ${f.dest} · ${f.date || ''}`);
     }
@@ -2291,7 +2328,7 @@
     }
 
     function filterFlightsByAirport(code) {
-      if (isSheetCollapsed) toggleSheetCollapse();
+      if (sheet.classList.contains('collapsed')) setSheetMode('default');
       switchTab('flights');
       const sel = document.getElementById('flights-airport-select');
       if (sel) sel.value = code;
@@ -2323,11 +2360,11 @@
         selectedGlobeYear = 'ALL';
       }
       const options = ['ALL', ...years];
-      const replayBtn = `<button onclick="toggleGlobeReplay()"
+      const replayBtn = selectedGlobeYear !== 'ALL' ? `<button onclick="toggleGlobeReplay()"
         class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 backdrop-blur-md transition ${window._globeReplayTimer
           ? 'bg-rose-500 text-white shadow-md'
           : 'bg-[#18181C]/90 text-sky-300 border border-sky-400/30 hover:text-white'
-        }">${window._globeReplayTimer ? '⏹ Stop' : '▶ Replay'}</button>`;
+        }">${window._globeReplayTimer ? '⏹ Stop' : '▶ Replay'}</button>` : '';
       bar.innerHTML = replayBtn + options.map(y => {
         const active = selectedGlobeYear === y;
         const label = y === 'ALL' ? 'All' : y;
@@ -2535,6 +2572,13 @@
         pill.classList.add('hidden');
       } else {
         pill.classList.add('hidden');
+      }
+      if (mode !== 'collapsed' && (window._focusedFlightId || window._globeReplayTimer)) {
+        stopGlobeReplay();
+        window._focusedFlightId = null;
+        window._focusedFromDetail = false;
+        setGlobeStatusPill('');
+        updateGlobeRoutes();
       }
       requestAnimationFrame(() => {
         resizeGlobeToAvailableSpace();
@@ -5738,7 +5782,7 @@
           </div>
 
           <div class="flex items-center gap-2 pt-1 flex-wrap">
-            <button type="button" onclick="closeModal(); focusFlightOnGlobe('${f.id}')"
+            <button type="button" onclick="closeModal(); focusFlightOnGlobe('${f.id}', true)"
               class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">🌍 Globe</button>
             <button type="button" onclick="openEditFlightForm('${f.id}')"
               class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Edit</button>
