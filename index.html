@@ -82,15 +82,16 @@
       height: 62vh;
       max-height: 92vh;
       min-height: 112px;
-      background: #000000;
-      border-top-left-radius: 26px;
-      border-top-right-radius: 26px;
+      background: #0D0F14;
+      border-top-left-radius: 28px;
+      border-top-right-radius: 28px;
       box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.85), 0 -1px 0 rgba(255, 255, 255, 0.08);
-      transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: height 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
       z-index: 20;
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      font-variant-numeric: tabular-nums;
     }
 
     #bottom-sheet.dragging {
@@ -118,7 +119,7 @@
       width: 14px;
       height: 14px;
       border-radius: 9999px;
-      background-color: #000000;
+      background-color: #161922;
     }
 
     .route-dashed-divider::before {
@@ -146,7 +147,7 @@
 
     .dock-pill {
       pointer-events: auto;
-      background: rgba(24, 24, 28, 0.90);
+      background: rgba(22, 25, 34, 0.92);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
       border: 1px solid rgba(255, 255, 255, 0.09);
@@ -154,25 +155,40 @@
       padding: 6px 8px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
     }
 
     .dock-item {
-      width: 52px;
+      min-width: 46px;
       height: 42px;
+      padding: 0 10px;
       border-radius: 9999px;
       display: flex;
       align-items: center;
       justify-content: center;
+      gap: 6px;
       color: #8E8E93;
-      transition: all 0.2s ease;
+      transition: all 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
       cursor: pointer;
     }
 
+    .dock-item .dock-label {
+      display: none;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
     .dock-item.active {
-      background: rgba(110, 117, 247, 0.22);
-      color: #6E75F7;
+      background: rgba(110, 117, 247, 0.24);
+      color: #A5ABFF;
+      padding: 0 14px;
+    }
+
+    .dock-item.active .dock-label {
+      display: inline;
     }
 
     .dock-add-btn {
@@ -208,10 +224,10 @@
     }
 
     .stat-card {
-      background: #141417;
-      border-radius: 20px;
+      background: #161922;
+      border-radius: 24px;
       padding: 18px;
-      border: 1px solid rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.06);
     }
 
     .flag-circle {
@@ -370,16 +386,18 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2.5 pb-3.5 shrink-0">
+        <div id="pixel-at-a-glance" class="pb-2.5 shrink-0 hidden"></div>
+
+        <div class="inline-flex items-center p-1 rounded-full bg-[#161922] border border-white/[0.07] mb-3.5 shrink-0 self-start">
           <button id="pill-active" onclick="setFlightSegment('active')"
-            class="px-4 py-2 rounded-full text-[14px] font-semibold transition flex items-center gap-1.5 bg-[#161619] text-white/70 border border-white/10">
+            class="px-4 py-1.5 rounded-full text-[13px] font-semibold transition flex items-center gap-1.5 text-white/70">
             <span>Active</span>
             <span id="count-active" class="text-white/50 font-medium"></span>
           </button>
           <button id="pill-finished" onclick="setFlightSegment('finished')"
-            class="px-4 py-2 rounded-full text-[14px] font-semibold transition flex items-center gap-1.5 bg-periwinkle text-white">
-            <span>Finished</span>
-            <span id="count-finished" class="text-white/80 font-medium">0</span>
+            class="px-4 py-1.5 rounded-full text-[13px] font-semibold transition flex items-center gap-1.5 bg-periwinkle text-white shadow-sm">
+            <span>✓ Finished</span>
+            <span id="count-finished" class="text-white/85 font-medium">0</span>
           </button>
         </div>
 
@@ -868,30 +886,33 @@
     <div class="floating-dock-wrap">
       <div class="dock-pill">
         <button id="dock-flights" onclick="switchTab('flights')" class="dock-item active" title="My Flights">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" class="shrink-0">
             <path
               d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
           </svg>
+          <span class="dock-label">Flights</span>
         </button>
 
         <button id="dock-airport" onclick="switchTab('airport')" class="dock-item" title="Nearby Airport">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
             <path d="M9 21h6"></path>
             <path d="M10 21v-7l-2-4h8l-2 4v7"></path>
             <path d="M7 10h10l1-3H6l1 3z"></path>
             <line x1="12" y1="3" x2="12" y2="7"></line>
           </svg>
+          <span class="dock-label">Airports</span>
         </button>
 
         <button id="dock-collab" onclick="switchTab('collab')" class="dock-item relative" title="Collaborators">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
             <circle cx="9" cy="7" r="4"></circle>
             <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
           </svg>
+          <span class="dock-label">Collab</span>
           <span id="collab-inbox-badge"
             class="hidden absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-[10px] font-extrabold text-white flex items-center justify-center">0</span>
         </button>
@@ -2788,13 +2809,19 @@
       flightSegment = seg;
       const activeBtn = document.getElementById('pill-active');
       const finishedBtn = document.getElementById('pill-finished');
+      const activeLbl = activeBtn?.querySelector('span:first-child');
+      const finishedLbl = finishedBtn?.querySelector('span:first-child');
 
       if (seg === 'active') {
-        activeBtn.className = 'px-4 py-2 rounded-full text-[14px] font-semibold transition flex items-center gap-1.5 bg-periwinkle text-white';
-        finishedBtn.className = 'px-4 py-2 rounded-full text-[14px] font-semibold transition flex items-center gap-1.5 bg-[#161619] text-white/70 border border-white/10';
+        activeBtn.className = 'px-4 py-1.5 rounded-full text-[13px] font-semibold transition flex items-center gap-1.5 bg-periwinkle text-white shadow-sm';
+        finishedBtn.className = 'px-4 py-1.5 rounded-full text-[13px] font-semibold transition flex items-center gap-1.5 text-white/65 hover:text-white';
+        if (activeLbl) activeLbl.textContent = '✓ Active';
+        if (finishedLbl) finishedLbl.textContent = 'Finished';
       } else {
-        finishedBtn.className = 'px-4 py-2 rounded-full text-[14px] font-semibold transition flex items-center gap-1.5 bg-periwinkle text-white';
-        activeBtn.className = 'px-4 py-2 rounded-full text-[14px] font-semibold transition flex items-center gap-1.5 bg-[#161619] text-white/70 border border-white/10';
+        finishedBtn.className = 'px-4 py-1.5 rounded-full text-[13px] font-semibold transition flex items-center gap-1.5 bg-periwinkle text-white shadow-sm';
+        activeBtn.className = 'px-4 py-1.5 rounded-full text-[13px] font-semibold transition flex items-center gap-1.5 text-white/65 hover:text-white';
+        if (finishedLbl) finishedLbl.textContent = '✓ Finished';
+        if (activeLbl) activeLbl.textContent = 'Active';
       }
       renderFlightsList();
     }
@@ -3085,8 +3112,54 @@
       return changed;
     }
 
+    function getTimezoneShiftLabel(orig, dest) {
+      const o = AIRPORTS[orig];
+      const d = AIRPORTS[dest];
+      if (!o || !d || typeof o.lon !== 'number' || typeof d.lon !== 'number') return '';
+      const diffHrs = Math.round((d.lon - o.lon) / 15);
+      if (!diffHrs) return '';
+      return diffHrs > 0 ? `+${diffHrs}h` : `${diffHrs}h`;
+    }
+
+    function renderAtAGlance() {
+      const el = document.getElementById('pixel-at-a-glance');
+      if (!el) return;
+      const upcoming = flights
+        .filter(f => f.status === 'Active' && f.date)
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      if (upcoming.length) {
+        const nxt = upcoming[0];
+        const phase = typeof computeFlightPhase === 'function' ? computeFlightPhase(nxt) : null;
+        const timing = phase?.phase === 'IN_FLIGHT'
+          ? 'In flight now'
+          : (phase?.label || nxt.date);
+        el.innerHTML = `
+          <button type="button" onclick="openFlightDetail('${nxt.id}')"
+            class="w-full text-left px-3 py-1.5 rounded-full bg-[#161922] hover:bg-[#1E2330] border border-white/[0.07] flex items-center justify-between gap-2 text-xs transition">
+            <span class="truncate text-white/90 font-semibold">✈️ Next: <strong class="text-white">${escapeHtml(nxt.flightNo || '')}</strong> · ${escapeHtml(nxt.orig)} → ${escapeHtml(nxt.dest)}</span>
+            <span class="text-sky-300 font-bold shrink-0">${escapeHtml(timing)}</span>
+          </button>`;
+        el.classList.remove('hidden');
+        return;
+      }
+      const curYear = String(new Date().getFullYear());
+      const yrFlights = flights.filter(f => getFlightYear(f) === curYear);
+      if (yrFlights.length) {
+        const yrMi = yrFlights.reduce((s, f) => s + (f.distanceMi || 0), 0);
+        el.innerHTML = `
+          <div class="px-3 py-1.5 rounded-full bg-[#161922] border border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+            <span class="text-white/80 font-medium">✨ ${curYear} Pace</span>
+            <span class="text-white font-bold">${yrFlights.length} flights · ${yrMi.toLocaleString()} mi</span>
+          </div>`;
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    }
+
     function renderFlightsList() {
       refreshFlightStatuses({ pushIfChanged: true });
+      renderAtAGlance();
       const yearScopedFlights = selectedFlightsYear === 'ALL'
         ? flights
         : flights.filter(f => getFlightYear(f) === selectedFlightsYear);
@@ -3239,11 +3312,12 @@
               : 'bg-periwinkle/20 text-[#9CA3FF] border border-periwinkle/30');
           const badgeText = isArrived ? 'ARRIVED' : (isInFlight ? 'IN FLIGHT' : 'UPCOMING');
           const midStatusText = isArrived ? (leg.statusLabel && leg.statusLabel !== 'On time' ? leg.statusLabel : 'Arrived') : phaseInfo.label;
+          const tzShift = getTimezoneShiftLabel(leg.orig, leg.dest);
           const dayOfTravelChips = !isArrived && (leg.seat || leg.aircraft || leg.conf)
             ? `
-              <div class="mt-3 pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5">
-                ${leg.seat ? `<span class="px-2 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-semibold text-white/80">Seat ${escapeHtml(leg.seat)}</span>` : ''}
-                ${leg.aircraft ? `<span class="px-2 py-0.5 rounded-md bg-white/[0.06] text-[10px] text-white/65 truncate max-w-[160px]">${escapeHtml(leg.aircraft)}</span>` : ''}
+              <div class="route-dashed-divider mt-3.5 pt-2.5 flex flex-wrap items-center gap-1.5">
+                ${leg.seat ? `<span class="px-2 py-0.5 rounded-md bg-[#1E2330] text-[10px] font-semibold text-white/85">Seat ${escapeHtml(leg.seat)}</span>` : ''}
+                ${leg.aircraft ? `<span class="px-2 py-0.5 rounded-md bg-[#1E2330] text-[10px] text-white/70 truncate max-w-[160px]">${escapeHtml(leg.aircraft)}</span>` : ''}
                 ${leg.conf ? `<button type="button" onclick="event.stopPropagation(); copyPnr('${escapeHtml(leg.conf).replace(/'/g, "\\'")}')" class="ml-auto px-2 py-0.5 rounded-md bg-periwinkle/15 hover:bg-periwinkle/25 border border-periwinkle/30 text-[10px] font-bold text-[#A5ABFF] transition">PNR ${escapeHtml(leg.conf)} 📋</button>` : ''}
               </div>
             `
@@ -3286,6 +3360,7 @@
                     <path d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49L21 11.49c.81-.23 1.28-1.05 1.07-1.85z"/>
                   </svg>
                   <span class="text-xs text-white/60 font-medium">${escapeHtml(midStatusText)}</span>
+                  ${tzShift ? `<span class="mt-0.5 px-1.5 py-0.2 rounded bg-[#1E2330] text-[9px] font-bold text-sky-300/85">${tzShift}</span>` : ''}
                 </div>
 
                 <div class="text-right relative">
@@ -3327,7 +3402,7 @@
               <div class="text-[15px] font-bold text-white">${formatDisplayDateRange(g.date, g.endDate, g.legs.length)}</div>
               ${countdownChip}
             </div>
-            <div class="rounded-[22px] bg-[#161619] border border-white/[0.06] p-4 shadow-lg">
+            <div class="rounded-[24px] bg-[#161922] border border-white/[0.06] p-4 shadow-lg">
               <div class="text-[16px] font-bold text-white pb-3">${g.title}</div>
               <div class="route-dashed-divider pt-3.5">
                 ${legsHtml}
@@ -5834,7 +5909,7 @@
             </div>
             <div class="text-center">
               <div class="text-xs text-white/50">${f.date}</div>
-              <div class="text-xs font-semibold text-periwinkle mt-1">${f.distanceMi || 0} mi</div>
+              <div class="text-xs font-semibold text-periwinkle mt-1">${f.distanceMi || 0} mi${(() => { const tz = getTimezoneShiftLabel(f.orig, f.dest); return tz ? ` · <span class="text-sky-300">${tz}</span>` : ''; })()}</div>
             </div>
             <div class="text-right">
               <div class="text-3xl font-extrabold text-white">${f.dest}</div>
@@ -5891,6 +5966,8 @@
               class="px-3 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-bold transition">Share</button>
             <a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}" target="_blank" rel="noopener noreferrer"
               class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">FR24</a>
+            ${f.status === 'Active' ? `<a href="${f.registration ? `https://www.flightradar24.com/data/aircraft/${encodeURIComponent(f.registration.toLowerCase())}` : `https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}`}" target="_blank" rel="noopener noreferrer"
+              class="px-3 py-2.5 rounded-xl bg-[#1E2330] hover:bg-[#272E3F] border border-white/10 text-sky-300 text-xs font-bold transition">✈️ Inbound</a>` : ''}
             <button onclick="deleteFlight('${f.id}')"
               class="px-3 py-2.5 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold">Delete</button>
           </div>

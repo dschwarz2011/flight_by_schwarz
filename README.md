@@ -46,7 +46,8 @@ Live app: **https://dschwarz2011.github.io/flight_by_schwarz/**
 
 ### 2. Flight Logbook & Smart Layover Grouping
 - **24-hour layover grouper**: Chronologically groups connecting legs departing from the previous leg's arrival airport within 24 hours (e.g., `IAH → CDG` + `CDG → LHR` displays under **Houston → London** with a spanning date header like `Jan 23 – Jan 24, 2027 · 2 flights` and computed layover duration). Works for both past and upcoming flights regardless of how each leg was added.
-- **Upcoming day-of-travel cards**: Displays countdown badges (`TODAY`, `TOMORROW · CHECK-IN OPEN`, `IN X DAYS`), seat, aircraft, and a one-tap **PNR copy** button.
+- **Upcoming day-of-travel cards**: Displays countdown badges (`TODAY`, `TOMORROW · CHECK-IN OPEN`, `IN X DAYS`), perforated boarding-pass footer with seat, aircraft, and one-tap **PNR copy**, time-zone shift pills (`+6h`), and an **Inbound** aircraft check on FR24.
+- **Pixel / Material 3 Expressive UI**: Layered tonal dark surfaces (`#0D0F14` → `#161922` → `#1E2330`), Pixel **At a Glance** next-flight / year-pace banner, segmented `Active / Finished` switcher, expanding bottom dock pills, and `tabular-nums` instrument typography.
 - **Cabin class badges**: Color-coded badges for Economy, Premium Economy, Business, First Class, and Private.
 - **Work / Business trip indicator**: Separate from cabin class — flights with `reason === 'Business'` show a `💼` briefcase badge, editable via a **Work / Business Trip** checkbox in the flight detail modal and Add/Edit form (defaults to `Leisure`).
 - **Duplicate protection**: Keyed off normalized `flightNo` + `date` (including leading-zero normalization like `KL0661` ≡ `KL661`).
