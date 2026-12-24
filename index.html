@@ -2026,18 +2026,82 @@
       renderFlightsList();
     }
 
+    function getActiveFlightFilterState(yearOverride = null) {
+      return {
+        year: yearOverride !== null ? yearOverride : selectedFlightsYear,
+        searchQ: (document.getElementById('flights-log-search')?.value || '').trim().toLowerCase(),
+        classFilter: document.getElementById('flights-class-select')?.value || 'ALL',
+        airlineFilter: document.getElementById('flights-airline-select')?.value || 'ALL',
+        aircraftFilter: document.getElementById('flights-aircraft-select')?.value || 'ALL',
+        airportFilter: document.getElementById('flights-airport-select')?.value || 'ALL',
+        purposeFilter: document.getElementById('flights-purpose-select')?.value || 'ALL'
+      };
+    }
+
+    function applyFlightsFilters(baseList, yearOverride = null) {
+      const st = getActiveFlightFilterState(yearOverride);
+      let pool = [...baseList];
+      if (st.year !== 'ALL') {
+        pool = pool.filter(f => getFlightYear(f) === st.year);
+      }
+      if (st.classFilter !== 'ALL') {
+        pool = pool.filter(f => normalizeCabinClass(f.cabinClass) === st.classFilter);
+      }
+      if (st.airlineFilter !== 'ALL') {
+        pool = pool.filter(f => (f.airlineName || f.airline || '').trim() === st.airlineFilter);
+      }
+      if (st.aircraftFilter !== 'ALL') {
+        pool = pool.filter(f => (f.aircraft || '').trim() === st.aircraftFilter);
+      }
+      if (st.airportFilter !== 'ALL') {
+        pool = pool.filter(f => f.orig === st.airportFilter || f.dest === st.airportFilter);
+      }
+      if (st.purposeFilter === 'BUSINESS') {
+        pool = pool.filter(f => isBusinessReason(f));
+      } else if (st.purposeFilter === 'LEISURE') {
+        pool = pool.filter(f => !isBusinessReason(f));
+      }
+      if (st.searchQ) {
+        pool = pool.filter(f => {
+          const origCity = AIRPORTS[f.orig]?.city || '';
+          const destCity = AIRPORTS[f.dest]?.city || '';
+          const origCountry = AIRPORTS[f.orig]?.country || '';
+          const destCountry = AIRPORTS[f.dest]?.country || '';
+          const hay = [
+            f.flightNo, f.airline, f.airlineName, f.orig, f.dest,
+            origCity, destCity, origCountry, destCountry,
+            f.aircraft, f.registration, f.seat, f.seatType,
+            normalizeCabinClass(f.cabinClass), f.reason, f.pnr, f.note, f.date
+          ].filter(Boolean).join(' ').toLowerCase();
+          return hay.includes(st.searchQ);
+        });
+      }
+      const hasSubFilters = st.classFilter !== 'ALL' || st.airlineFilter !== 'ALL' ||
+        st.aircraftFilter !== 'ALL' || st.airportFilter !== 'ALL' || st.purposeFilter !== 'ALL' || Boolean(st.searchQ);
+      return { pool, hasSubFilters, hasAnyFilters: st.year !== 'ALL' || hasSubFilters };
+    }
+
     function updateGlobeRoutes() {
       refreshFlightStatuses({ pushIfChanged: false });
       renderGlobeYearBar();
+      const { pool: visibleFlights, hasSubFilters } = applyFlightsFilters(flights, selectedGlobeYear);
+      const summaryEl = document.getElementById('globe-summary-text');
+      if (summaryEl) {
+        if (hasSubFilters) {
+          summaryEl.textContent = `${visibleFlights.length} filtered flight${visibleFlights.length === 1 ? '' : 's'} on globe · Tap to open`;
+        } else {
+          summaryEl.textContent = selectedGlobeYear === 'ALL'
+            ? `${flights.length} flights logged · Tap to open`
+            : `${visibleFlights.length} flights in ${selectedGlobeYear} · Tap to open`;
+        }
+      }
       if (!globeInstance) return;
       const arcs = [];
       const pointsMap = new Map();
 
-      const visibleFlights = selectedGlobeYear === 'ALL'
-        ? flights
-        : flights.filter(f => getFlightYear(f) === selectedGlobeYear);
-
-      pointsMap.set('IAH', { lat: AIRPORTS.IAH.lat, lng: AIRPORTS.IAH.lon, name: 'IAH' });
+      if (!hasSubFilters) {
+        pointsMap.set('IAH', { lat: AIRPORTS.IAH.lat, lng: AIRPORTS.IAH.lon, name: 'IAH' });
+      }
 
       visibleFlights.forEach(f => {
         const o = AIRPORTS[f.orig];
@@ -2528,65 +2592,18 @@
       const basePool = flightSegment === 'active' ? [...activeFlights] : [...finishedFlights];
       populateFilterOptions(basePool);
 
-      let pool = [...basePool];
-      const searchQ = (document.getElementById('flights-log-search')?.value || '').trim().toLowerCase();
-      const classFilter = document.getElementById('flights-class-select')?.value || 'ALL';
-      const airlineFilter = document.getElementById('flights-airline-select')?.value || 'ALL';
-      const aircraftFilter = document.getElementById('flights-aircraft-select')?.value || 'ALL';
-      const airportFilter = document.getElementById('flights-airport-select')?.value || 'ALL';
+      const { pool, hasSubFilters } = applyFlightsFilters(basePool, 'ALL');
+      const hasAnyFilters = selectedFlightsYear !== 'ALL' || hasSubFilters;
+      updateGlobeRoutes();
 
-      if (selectedFlightsYear !== 'ALL') {
-        pool = pool.filter(f => getFlightYear(f) === selectedFlightsYear);
-      }
-      if (classFilter !== 'ALL') {
-        pool = pool.filter(f => normalizeCabinClass(f.cabinClass) === classFilter);
-      }
-      if (airlineFilter !== 'ALL') {
-        pool = pool.filter(f => (f.airlineName || f.airline || '').trim() === airlineFilter);
-      }
-      if (aircraftFilter !== 'ALL') {
-        pool = pool.filter(f => (f.aircraft || '').trim() === aircraftFilter);
-      }
-      if (airportFilter !== 'ALL') {
-        pool = pool.filter(f => f.orig === airportFilter || f.dest === airportFilter);
-      }
-      const purposeFilter = document.getElementById('flights-purpose-select')?.value || 'ALL';
-      if (purposeFilter === 'BUSINESS') {
-        pool = pool.filter(f => isBusinessReason(f));
-      } else if (purposeFilter === 'LEISURE') {
-        pool = pool.filter(f => !isBusinessReason(f));
-      }
-      if (searchQ) {
-        pool = pool.filter(f => {
-          const origCity = AIRPORTS[f.orig]?.city || '';
-          const destCity = AIRPORTS[f.dest]?.city || '';
-          const origCountry = AIRPORTS[f.orig]?.country || '';
-          const destCountry = AIRPORTS[f.dest]?.country || '';
-          const hay = [
-            f.flightNo, f.airline, f.airlineName, f.orig, f.dest,
-            origCity, destCity, origCountry, destCountry,
-            f.aircraft, f.registration, f.seat, f.seatType,
-            normalizeCabinClass(f.cabinClass), f.reason, f.pnr, f.note, f.date
-          ].filter(Boolean).join(' ').toLowerCase();
-          return hay.includes(searchQ);
-        });
-      }
-
-      const hasActiveFilters = selectedFlightsYear !== 'ALL' || classFilter !== 'ALL' ||
-        airlineFilter !== 'ALL' || aircraftFilter !== 'ALL' || airportFilter !== 'ALL' || purposeFilter !== 'ALL' || Boolean(searchQ);
       const summaryEl = document.getElementById('flights-active-filter-summary');
       const countLabelEl = document.getElementById('flights-filter-count-label');
       if (summaryEl && countLabelEl) {
-        summaryEl.classList.toggle('hidden', !hasActiveFilters);
+        summaryEl.classList.toggle('hidden', !hasAnyFilters);
         countLabelEl.textContent = `Showing ${pool.length} of ${basePool.length} flights`;
       }
 
       const sortMode = document.getElementById('flights-sort-select')?.value || 'desc';
-      pool.sort((a, b) => {
-        if (sortMode === 'asc') return a.date.localeCompare(b.date);
-        if (sortMode === 'dist') return (b.distanceMi || 0) - (a.distanceMi || 0);
-        return b.date.localeCompare(a.date);
-      });
 
       const container = document.getElementById('flights-scroll-list');
       if (!pool.length) {
@@ -2673,11 +2690,15 @@
         const origCity = AIRPORTS[first.orig]?.city || first.orig;
         const destCity = AIRPORTS[last.dest]?.city || last.dest;
         g.title = `${origCity} → ${destCity}`;
+        g.depMs = getLegWindowMs(first).depMs;
+        g.totalMi = g.legs.reduce((s, l) => s + (l.distanceMi || 0), 0);
       });
 
-      if (flightSegment !== 'active') {
-        groups.reverse();
-      }
+      groups.sort((a, b) => {
+        if (sortMode === 'asc') return a.depMs - b.depMs;
+        if (sortMode === 'dist') return b.totalMi - a.totalMi || b.depMs - a.depMs;
+        return b.depMs - a.depMs;
+      });
 
       function getCountdownChip(dateStr) {
         if (!dateStr) return '';
