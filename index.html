@@ -2387,16 +2387,19 @@
             }
 
             if (typeof globeInstance.htmlElementsData === 'function') {
-              const pNext = Math.min(1, p + 0.03);
-              const nextPt = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, pNext);
-              const nextAlt = Math.sin(Math.PI * pNext) * peakAlt;
-              let screenAngle = getGreatCircleBearing(cur.lat, cur.lng, nextPt.lat, nextPt.lng);
+              const pA = Math.min(0.97, p);
+              const pB = Math.min(1, pA + 0.03);
+              const ptA = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, pA);
+              const ptB = getGreatCirclePoint(o.lat, o.lon, d.lat, d.lon, pB);
+              const altA = Math.sin(Math.PI * pA) * peakAlt;
+              const altB = Math.sin(Math.PI * pB) * peakAlt;
+              let screenAngle = getGreatCircleBearing(ptA.lat, ptA.lng, ptB.lat, ptB.lng);
               if (typeof globeInstance.getScreenCoords === 'function') {
-                const scCur = globeInstance.getScreenCoords(cur.lat, cur.lng, curAlt);
-                const scNext = globeInstance.getScreenCoords(nextPt.lat, nextPt.lng, nextAlt);
-                if (scCur && scNext && Number.isFinite(scCur.x) && Number.isFinite(scNext.x)) {
-                  const dx = scNext.x - scCur.x;
-                  const dy = scNext.y - scCur.y;
+                const scA = globeInstance.getScreenCoords(ptA.lat, ptA.lng, altA);
+                const scB = globeInstance.getScreenCoords(ptB.lat, ptB.lng, altB);
+                if (scA && scB && Number.isFinite(scA.x) && Number.isFinite(scB.x)) {
+                  const dx = scB.x - scA.x;
+                  const dy = scB.y - scA.y;
                   if (Math.hypot(dx, dy) > 0.25) {
                     screenAngle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
                   }
