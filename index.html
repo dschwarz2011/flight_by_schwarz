@@ -1452,6 +1452,7 @@
           authBtn.textContent = 'Sign Out';
           authBtn.className = 'px-3 py-1.5 rounded-full text-xs font-semibold bg-red-500/15 hover:bg-red-500/25 text-red-300 transition';
         }
+        if (typeof setSyncStatusPill === 'function') setSyncStatusPill('synced');
       } else {
         if (badge) {
           badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white/60';
@@ -1464,6 +1465,7 @@
           authBtn.textContent = 'Sign In';
           authBtn.className = 'px-3 py-1.5 rounded-full text-xs font-semibold bg-periwinkle/25 hover:bg-periwinkle/35 text-[#9CA3FF] transition';
         }
+        if (typeof setSyncStatusPill === 'function') setSyncStatusPill('signed_out');
       }
     }
 
@@ -1548,6 +1550,9 @@
       if (state === 'syncing') {
         el.textContent = '↻ Syncing...';
         el.className = 'px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/25 text-[10px] font-bold text-sky-300 shrink-0';
+      } else if (state === 'signed_out') {
+        el.textContent = '● Signed Out';
+        el.className = 'px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-white/55 shrink-0';
       } else if (state === 'local') {
         el.textContent = '● Saved';
         el.className = 'px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-white/65 shrink-0';
@@ -7107,40 +7112,37 @@
     }
 
     function openProfileSettingsModal() {
+      const cfg = getGistConfig();
+      const signedIn = Boolean(cfg.sessionToken);
+      const acctName = cfg.displayName || cfg.username || 'Signed In';
+      const syncSub = signedIn
+        ? (cfg.lastSynced ? `Cloud sync active · Last synced ${cfg.lastSynced}` : 'Cloud sync active')
+        : 'Sign in to sync your flights across devices';
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-lg font-bold text-white">Settings &amp; Data</h2>
-              <p class="text-xs text-white/55">Account, cloud sync, imports &amp; backups</p>
+              <p class="text-xs text-white/55">Account, imports, backups &amp; logbook reset</p>
             </div>
-            <div class="flex items-center gap-2">
-              <button id="profile-auth-btn" onclick="handleProfileAuthAction()"
-                class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#1E2330] hover:bg-[#272E3F] border border-white/[0.08] text-white/90 transition">
-                Sign In
-              </button>
-              <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+
+          <div class="rounded-[20px] bg-[#161922] border border-white/[0.06] p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-white flex items-center gap-2">
+                <span>${signedIn ? escapeHtml(acctName) : 'Not Signed In'}</span>
+                ${signedIn ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">● Synced</span>' : ''}
+              </div>
+              <div class="text-xs text-white/50 truncate mt-0.5">${escapeHtml(syncSub)}</div>
             </div>
+            <button id="profile-auth-btn" onclick="handleProfileAuthAction()"
+              class="px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${signedIn ? 'bg-red-500/15 hover:bg-red-500/25 text-red-300' : 'bg-periwinkle text-white'}">
+              ${signedIn ? 'Sign Out' : 'Sign In'}
+            </button>
           </div>
 
           <div class="rounded-[20px] bg-[#161922] border border-white/[0.06] divide-y divide-white/[0.06] overflow-hidden">
-            <button type="button" onclick="openCloudSyncModal()"
-              class="w-full p-4 flex items-center gap-3.5 text-left hover:bg-white/[0.03] transition">
-              <div class="w-9 h-9 rounded-xl bg-periwinkle/15 flex items-center justify-center text-periwinkle shrink-0">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
-                </svg>
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="text-sm font-semibold text-white flex items-center gap-2">
-                  <span>Cloud Sync</span>
-                  <span id="cloud-sync-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white/60">Sign In</span>
-                </div>
-                <div id="cloud-sync-subtext" class="text-xs text-white/50 truncate">Sign in once to sync your flights across devices</div>
-              </div>
-              <span class="text-white/40 text-xs">→</span>
-            </button>
-
             <button type="button" onclick="openImportSyncModal()"
               class="w-full p-4 flex items-center gap-3.5 text-left hover:bg-white/[0.03] transition">
               <div class="w-9 h-9 rounded-xl bg-[#1E2330] flex items-center justify-center text-white/85 shrink-0">
@@ -7189,7 +7191,7 @@
           </div>
         </div>
       `);
-      if (typeof updateCloudSyncUI === 'function') updateCloudSyncUI();
+      if (typeof updateCloudSyncBadge === 'function') updateCloudSyncBadge();
     }
 
     function openPassportModal() {
