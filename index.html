@@ -5821,8 +5821,6 @@
               class="px-3 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-bold transition">Share</button>
             <a href="https://www.flightradar24.com/data/flights/${(f.flightNo || '').replace(/\s+/g, '').toLowerCase()}" target="_blank" rel="noopener noreferrer"
               class="flex-1 py-2.5 rounded-xl bg-periwinkle text-center text-xs font-bold text-white">FR24</a>
-            <a href="https://www.flightaware.com/live/flight/${(f.flightNo || '').replace(/\s+/g, '').toUpperCase()}" target="_blank" rel="noopener noreferrer"
-              class="flex-1 py-2.5 rounded-xl bg-sky-600/80 hover:bg-sky-600 text-center text-xs font-bold text-white transition">FlightAware</a>
             <button onclick="deleteFlight('${f.id}')"
               class="px-3 py-2.5 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold">Delete</button>
           </div>
