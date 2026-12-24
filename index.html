@@ -6961,17 +6961,69 @@
           </div>
           ${countries.length ? `
             <div class="grid grid-cols-2 gap-2.5">
-              ${countries.map(c => `
-                <div class="rounded-2xl bg-[#1A1A20] p-3 border border-white/[0.06] flex items-center gap-3">
-                  <span class="text-2xl">${c.flag}</span>
-                  <div>
-                    <div class="text-sm font-bold text-white">${c.country}</div>
-                    <div class="text-[11px] text-white/45">${c.code}</div>
-                  </div>
-                </div>
-              `).join('')}
+              ${countries.map(c => {
+                const safeCountry = escapeHtml(c.country).replace(/'/g, "\\'");
+                const safeFlag = escapeHtml(c.flag || '🌍').replace(/'/g, "\\'");
+                return `
+                  <button type="button" onclick="openPassportCountryAirports('${safeCountry}', '${safeFlag}')"
+                    class="text-left rounded-2xl bg-[#1A1A20] hover:bg-[#23232B] p-3 border border-white/[0.06] flex items-center justify-between gap-2 transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="text-2xl shrink-0">${c.flag}</span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-bold text-white truncate">${escapeHtml(c.country)}</div>
+                        <div class="text-[11px] text-white/45">${escapeHtml(c.code)}</div>
+                      </div>
+                    </div>
+                    <span class="text-xs text-white/40 shrink-0">→</span>
+                  </button>
+                `;
+              }).join('')}
             </div>
           ` : `<p class="text-xs text-white/60">No countries stamped yet. Import your flight logbook to populate your passport.</p>`}
+        </div>
+      `);
+    }
+
+    function openPassportCountryAirports(countryName, flag = '🌍') {
+      const completed = typeof getCompletedFlights === 'function' ? getCompletedFlights('ALL') : flights;
+      const amap = new Map();
+      completed.forEach(f => {
+        [f.orig, f.dest].forEach(code => {
+          const ap = AIRPORTS[code];
+          if (!ap) return;
+          const norm = normalizeCountryInfo(ap.code, ap.country);
+          if (norm.country !== countryName) return;
+          const prev = amap.get(code) || { code, city: ap.city || '', name: ap.name || '', count: 0 };
+          prev.count += 1;
+          amap.set(code, prev);
+        });
+      });
+      const ranked = Array.from(amap.values()).sort((a, b) => b.count - a.count);
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <button type="button" onclick="openPassportModal()" class="text-xs font-bold text-periwinkle hover:text-white transition">← Passport</button>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-3xl">${flag}</span>
+            <div>
+              <h2 class="text-lg font-extrabold text-white">${escapeHtml(countryName)}</h2>
+              <p class="text-xs text-white/55">${ranked.length} airport${ranked.length === 1 ? '' : 's'} visited</p>
+            </div>
+          </div>
+          <div class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+            ${ranked.map(a => `
+              <button type="button" onclick="openGlobeAirportPeek('${escapeHtml(a.code)}')"
+                class="w-full text-left rounded-xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2 transition">
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-white truncate">${escapeHtml(a.code)}${a.city ? ` · ${escapeHtml(a.city)}` : ''}</div>
+                  ${a.name ? `<div class="text-[11px] text-white/45 truncate">${escapeHtml(a.name)}</div>` : ''}
+                </div>
+                <span class="text-xs font-bold text-emerald-400 shrink-0">${a.count} visit${a.count === 1 ? '' : 's'} →</span>
+              </button>
+            `).join('') || '<p class="text-xs text-white/55">No airports found.</p>'}
+          </div>
         </div>
       `);
     }
