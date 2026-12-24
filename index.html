@@ -2062,6 +2062,7 @@
             window._globeAutoRotateResumeTimer = null;
           }
           controls.autoRotate = false;
+          updateGlobeControlButtons();
         };
         const scheduleAutoRotateResume = () => {
           if (window._globeAutoRotateResumeTimer) clearTimeout(window._globeAutoRotateResumeTimer);
@@ -2070,6 +2071,7 @@
             window._globeAutoRotateResumeTimer = null;
             if (window._globeAutoRotate && !window._focusedFlightId && globeInstance) {
               globeInstance.controls().autoRotate = true;
+              updateGlobeControlButtons();
             }
           }, 10000);
         };
@@ -2186,7 +2188,8 @@
       }
       const spinBtn = document.getElementById('globe-spin-btn');
       if (spinBtn) {
-        spinBtn.className = `w-10 h-10 rounded-2xl backdrop-blur-md border flex items-center justify-center text-sm shadow-lg transition ${window._globeAutoRotate ? 'bg-periwinkle/80 border-white/30 text-white' : 'bg-[#18181C]/90 border-white/10 text-white/75'}`;
+        const isSpinning = Boolean(globeInstance && typeof globeInstance.controls === 'function' && globeInstance.controls().autoRotate);
+        spinBtn.className = `w-10 h-10 rounded-2xl backdrop-blur-md border flex items-center justify-center text-sm shadow-lg transition ${isSpinning ? 'bg-periwinkle/80 border-white/30 text-white' : 'bg-[#18181C]/90 border-white/10 text-white/75'}`;
       }
     }
 
@@ -2222,6 +2225,7 @@
       if (window._globeAutoRotate && globeInstance && typeof globeInstance.controls === 'function') {
         globeInstance.controls().autoRotate = true;
       }
+      updateGlobeControlButtons();
       if (restoreSheet && sheet.classList.contains('collapsed')) {
         setSheetMode('default');
         if (fromDetail && prevId) {
@@ -2251,6 +2255,7 @@
         window._globeAutoRotateResumeTimer = null;
       }
       if (typeof globeInstance.controls === 'function') globeInstance.controls().autoRotate = false;
+      updateGlobeControlButtons();
       if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
       let idx = 0;
       const stepMs = 1350;
@@ -2315,6 +2320,7 @@
         window._globeAutoRotateResumeTimer = null;
       }
       if (typeof globeInstance.controls === 'function') globeInstance.controls().autoRotate = false;
+      updateGlobeControlButtons();
       window._focusedFlightId = f.id;
       window._focusedFromDetail = Boolean(fromDetail);
       if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
