@@ -2234,6 +2234,23 @@
       }
     }
 
+    function getGreatCircleMidpoint(lat1, lon1, lat2, lon2) {
+      const toRad = d => (d * Math.PI) / 180;
+      const toDeg = r => (r * 180) / Math.PI;
+      const φ1 = toRad(lat1), λ1 = toRad(lon1);
+      const φ2 = toRad(lat2), λ2 = toRad(lon2);
+      const x = Math.cos(φ1) * Math.cos(λ1) + Math.cos(φ2) * Math.cos(λ2);
+      const y = Math.cos(φ1) * Math.sin(λ1) + Math.cos(φ2) * Math.sin(λ2);
+      const z = Math.sin(φ1) + Math.sin(φ2);
+      if (Math.abs(x) < 1e-6 && Math.abs(y) < 1e-6 && Math.abs(z) < 1e-6) {
+        return { lat: (lat1 + lat2) / 2, lng: (lon1 + lon2) / 2 };
+      }
+      return {
+        lat: toDeg(Math.atan2(z, Math.sqrt(x * x + y * y))),
+        lng: toDeg(Math.atan2(y, x))
+      };
+    }
+
     function toggleGlobeReplay() {
       if (window._globeReplayTimer) {
         clearGlobeFocusAndReplay(false);
@@ -2254,11 +2271,14 @@
         clearTimeout(window._globeAutoRotateResumeTimer);
         window._globeAutoRotateResumeTimer = null;
       }
-      if (typeof globeInstance.controls === 'function') globeInstance.controls().autoRotate = false;
+      if (typeof globeInstance.controls === 'function') {
+        globeInstance.controls().autoRotate = false;
+        globeInstance.controls().update();
+      }
       updateGlobeControlButtons();
       if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
       let idx = 0;
-      const stepMs = 1350;
+      const stepMs = 1600;
       const drawn = [];
       const ptsMap = new Map();
       globeInstance.arcsData([]);
@@ -2275,6 +2295,7 @@
           renderGlobeYearBar();
           if (window._globeAutoRotate && globeInstance && typeof globeInstance.controls === 'function') {
             globeInstance.controls().autoRotate = true;
+            updateGlobeControlButtons();
           }
           return;
         }
@@ -2293,11 +2314,10 @@
         globeInstance.arcsData([...drawn]);
         globeInstance.pointsData(Array.from(ptsMap.values()));
         if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
-        const midLat = (o.lat + d.lat) / 2;
-        const midLng = (o.lon + d.lon) / 2;
+        const mid = getGreatCircleMidpoint(o.lat, o.lon, d.lat, d.lon);
         const distMi = f.distanceMi || haversineMiles(o.lat, o.lon, d.lat, d.lon);
-        const alt = Math.min(2.1, Math.max(0.95, distMi / 2400));
-        globeInstance.pointOfView({ lat: midLat, lng: midLng, altitude: alt }, 950);
+        const alt = Math.min(2.35, Math.max(1.35, distMi / 1900));
+        globeInstance.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, 1000);
         setGlobeStatusPill(`▶ ${idx}/${ordered.length} · ${f.orig} → ${f.dest} (${f.date || ''})`);
       };
 
@@ -2305,7 +2325,7 @@
         if (!globeInstance) return;
         stepReplay();
         window._globeReplayTimer = setInterval(stepReplay, stepMs);
-      }, 150);
+      }, 380);
     }
 
     function focusFlightOnGlobe(flightId, fromDetail = false) {
@@ -2324,13 +2344,12 @@
       window._focusedFlightId = f.id;
       window._focusedFromDetail = Boolean(fromDetail);
       if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
-      const midLat = (o.lat + d.lat) / 2;
-      const midLng = (o.lon + d.lon) / 2;
+      const mid = getGreatCircleMidpoint(o.lat, o.lon, d.lat, d.lon);
       const distMi = f.distanceMi || haversineMiles(o.lat, o.lon, d.lat, d.lon);
-      const alt = Math.min(1.85, Math.max(0.7, distMi / 2800));
+      const alt = Math.min(2.1, Math.max(0.85, distMi / 2200));
       setTimeout(() => {
-        if (globeInstance) globeInstance.pointOfView({ lat: midLat, lng: midLng, altitude: alt }, 900);
-      }, 120);
+        if (globeInstance) globeInstance.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, 900);
+      }, 380);
       if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
       setGlobeStatusPill(`✈️ ${f.orig} → ${f.dest} · ${f.date || ''}`);
     }
