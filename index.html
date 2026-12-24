@@ -195,6 +195,18 @@
       transform: scale(0.94);
     }
 
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .globe-plane-pin {
+      font-size: 18px;
+      line-height: 1;
+      filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.95));
+      pointer-events: none;
+      user-select: none;
+    }
+
     .stat-card {
       background: #141417;
       border-radius: 20px;
@@ -292,24 +304,36 @@
         class="w-full h-[56vh] cursor-grab active:cursor-grabbing flex items-center justify-center transition-[height] duration-300 ease-out">
       </div>
 
-      <button id="globe-toggle-btn" onclick="toggleSheetCollapse()" title="Toggle Full Globe View"
-        class="absolute top-12 right-4 z-10 w-11 h-11 rounded-2xl bg-[#18181C]/90 backdrop-blur-md border border-white/10 flex items-center justify-center text-white shadow-lg active:scale-95 transition">
-        <svg id="map-fold-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
-          <line x1="9" y1="3" x2="9" y2="18"></line>
-          <line x1="15" y1="6" x2="15" y2="21"></line>
-        </svg>
-      </button>
+      <div class="absolute top-12 right-4 z-10 flex items-center gap-1.5">
+        <button id="globe-style-btn" onclick="toggleGlobeStyle()" title="Toggle Satellite / Night Globe"
+          class="w-10 h-10 rounded-2xl bg-[#18181C]/90 backdrop-blur-md border border-white/10 flex items-center justify-center text-base text-white shadow-lg transition">🛰️</button>
+        <button id="globe-spin-btn" onclick="toggleGlobeAutoRotate()" title="Toggle Auto-Rotate"
+          class="w-10 h-10 rounded-2xl bg-[#18181C]/90 backdrop-blur-md border border-white/10 flex items-center justify-center text-sm text-white/75 shadow-lg transition">🔄</button>
+        <button id="globe-toggle-btn" onclick="toggleSheetCollapse()" title="Toggle Full Globe View"
+          class="w-10 h-10 rounded-2xl bg-[#18181C]/90 backdrop-blur-md border border-white/10 flex items-center justify-center text-white shadow-lg transition">
+          <svg id="map-fold-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+            <line x1="9" y1="3" x2="9" y2="18"></line>
+            <line x1="15" y1="6" x2="15" y2="21"></line>
+          </svg>
+        </button>
+      </div>
 
       <div id="globe-floating-pill" onclick="toggleSheetCollapse()"
-        class="hidden absolute top-12 left-4 z-10 px-3.5 py-2 rounded-full bg-[#18181C]/90 backdrop-blur-md border border-white/10 text-xs font-semibold text-white/90 flex items-center gap-2 cursor-pointer shadow-lg">
-        <span class="w-2 h-2 rounded-full bg-periwinkle animate-pulse"></span>
-        <span id="globe-summary-text">Flight by Schwarz · Tap to open</span>
+        class="hidden absolute top-12 left-4 z-10 max-w-[54%] px-3.5 py-2 rounded-full bg-[#18181C]/90 backdrop-blur-md border border-white/10 text-xs font-semibold text-white/90 flex items-center gap-2 cursor-pointer shadow-lg">
+        <span class="w-2 h-2 rounded-full bg-periwinkle animate-pulse shrink-0"></span>
+        <span id="globe-summary-text" class="truncate">Flight by Schwarz · Tap to open</span>
       </div>
 
       <div id="globe-year-bar"
         class="absolute top-24 left-4 right-4 z-10 flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto">
+      </div>
+
+      <div id="globe-status-pill"
+        class="hidden absolute top-[134px] left-4 z-10 px-3 py-1.5 rounded-full bg-[#18181C]/92 backdrop-blur-md border border-periwinkle/40 text-[11px] font-bold text-white flex items-center gap-2 shadow-lg">
+        <span id="globe-status-text"></span>
+        <button type="button" onclick="clearGlobeFocusAndReplay()" class="text-white/60 hover:text-white">✕</button>
       </div>
     </div>
 
@@ -321,7 +345,10 @@
 
       <div id="view-flights" class="flex-1 flex flex-col overflow-hidden px-4">
         <div class="flex items-center justify-between pt-1 pb-3 shrink-0">
-          <h1 class="text-[26px] font-bold tracking-tight text-white">My Flights</h1>
+          <div class="flex items-center gap-2.5 min-w-0">
+            <h1 class="text-[26px] font-bold tracking-tight text-white">My Flights</h1>
+            <span id="sync-status-pill" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[10px] font-bold text-emerald-300 shrink-0">● Synced</span>
+          </div>
           <div class="flex items-center gap-3.5">
             <button onclick="toggleFilterDrawer()"
               class="p-1.5 text-white/90 hover:text-white active:scale-95 transition" title="Filter & Sort by Year">
@@ -1567,10 +1594,29 @@
       refreshFlightStatuses({ pushIfChanged: false });
     }
 
+    function setSyncStatusPill(state = 'synced') {
+      const el = document.getElementById('sync-status-pill');
+      if (!el) return;
+      if (state === 'syncing') {
+        el.textContent = '↻ Syncing...';
+        el.className = 'px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/25 text-[10px] font-bold text-sky-300 shrink-0';
+      } else if (state === 'local') {
+        el.textContent = '● Saved';
+        el.className = 'px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-white/65 shrink-0';
+      } else {
+        el.textContent = '● Synced';
+        el.className = 'px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[10px] font-bold text-emerald-300 shrink-0';
+      }
+    }
+
     function saveFlights(skipCloudPush = false) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
       if (!skipCloudPush) {
+        setSyncStatusPill(isCloudConnected() ? 'syncing' : 'local');
         scheduleCloudPush();
+        if (isCloudConnected()) {
+          setTimeout(() => setSyncStatusPill('synced'), 1400);
+        }
       }
     }
 
@@ -1844,9 +1890,30 @@
       return hash % 360;
     }
 
+    const AIRLINE_LIVERIES = {
+      UA: ['#1D4ED8', '#0EA5E9'],
+      AA: ['#DC2626', '#1E3A8A'],
+      DL: ['#991B1B', '#1E293B'],
+      WN: ['#2563EB', '#F59E0B'],
+      AF: ['#1E3A8A', '#EF4444'],
+      BA: ['#1E3A8A', '#DC2626'],
+      LH: ['#0F172A', '#EAB308'],
+      KL: ['#0284C7', '#0369A1'],
+      IB: ['#DC2626', '#F59E0B'],
+      B6: ['#0369A1', '#1E40AF'],
+      AS: ['#0F766E', '#1D4ED8'],
+      AC: ['#DC2626', '#111827'],
+      EK: ['#B91C1C', '#D97706'],
+      QR: ['#701A75', '#9F1239']
+    };
+
     function getAirlineColorBadge(clean) {
-      const hue = getAirlineHue(clean);
+      const livery = AIRLINE_LIVERIES[clean];
       const label = clean.slice(0, 2) || '✈';
+      if (livery) {
+        return `<span class="inline-flex items-center justify-center w-6 h-6 rounded-lg text-[10px] font-extrabold shrink-0 shadow-sm" style="background:linear-gradient(135deg, ${livery[0]}, ${livery[1]});color:#FFF;border:1px solid rgba(255,255,255,0.22)">${escapeHtml(label)}</span>`;
+      }
+      const hue = getAirlineHue(clean);
       return `<span class="inline-flex items-center justify-center w-6 h-6 rounded-lg text-[10px] font-extrabold shrink-0 shadow-sm" style="background:linear-gradient(135deg, hsl(${hue}, 76%, 50%), hsl(${(hue + 28) % 360}, 72%, 38%));color:#FFF;border:1px solid hsla(${hue}, 85%, 70%, 0.35)">${escapeHtml(label)}</span>`;
     }
 
@@ -1931,16 +1998,30 @@
           .arcDashAnimateTime(d => d.isActive ? 2200 : 0)
           .pointColor(() => '#EF4444')
           .pointAltitude(0.008)
-          .pointRadius(0.35);
+          .pointRadius(0.35)
+          .onPointClick(pt => {
+            if (pt && pt.name) openGlobeAirportPeek(pt.name);
+          })
+          .htmlElementsData([])
+          .htmlLat('lat')
+          .htmlLng('lng')
+          .htmlAltitude(0.025)
+          .htmlElement(d => {
+            const el = document.createElement('div');
+            el.className = 'globe-plane-pin';
+            el.textContent = '✈️';
+            if (typeof d.bearing === 'number') {
+              el.style.transform = `rotate(${Math.round(d.bearing - 45)}deg)`;
+            }
+            return el;
+          });
 
-        if (typeof globeInstance.globeTileEngineUrl === 'function') {
-          globeInstance.globeTileEngineUrl((x, y, l) =>
-            `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${l}/${y}/${x}`
-          );
-          if (typeof globeInstance.globeTileEngineMaxZoom === 'function') {
-            globeInstance.globeTileEngineMaxZoom(11);
-          }
-        }
+        window._globeStyleMode = localStorage.getItem('fbs_globe_style') || 'satellite';
+        window._globeAutoRotate = false;
+        window._focusedFlightId = null;
+        window._globeReplayTimer = null;
+
+        applyGlobeStyleMode(window._globeStyleMode, false);
 
         const renderer = typeof globeInstance.renderer === 'function' ? globeInstance.renderer() : null;
         if (renderer && typeof renderer.setPixelRatio === 'function') {
@@ -1954,6 +2035,14 @@
         controls.minDistance = 108;
         controls.maxDistance = 500;
         controls.autoRotate = false;
+        controls.autoRotateSpeed = 0.45;
+        controls.addEventListener('start', () => {
+          if (window._globeAutoRotate) {
+            window._globeAutoRotate = false;
+            controls.autoRotate = false;
+            updateGlobeControlButtons();
+          }
+        });
 
         let lastZoomAlt = 1.95;
         let zoomStyleRaf = null;
@@ -1966,17 +2055,26 @@
           const radius = +(0.10 + t * 0.25).toFixed(3);
           const arcAlpha = (0.15 + t * 0.80).toFixed(2);
           const arcW = +(0.18 + t * 0.47).toFixed(2);
+          const focusedId = window._focusedFlightId;
 
           globeInstance
             .pointColor(() => `rgba(239, 68, 68, ${ptAlpha})`)
             .pointRadius(radius)
-            .arcColor(d => d.isActive
-              ? [`rgba(56, 189, 248, ${arcAlpha})`, `rgba(168, 85, 247, ${arcAlpha})`]
-              : [`rgba(168, 85, 247, ${arcAlpha})`, `rgba(236, 72, 153, ${arcAlpha})`])
-            .arcStroke(arcW);
+            .arcColor(d => {
+              if (focusedId) {
+                return d.flightId === focusedId
+                  ? ['#FBBF24', '#38BDF8']
+                  : ['rgba(168, 85, 247, 0.14)', 'rgba(236, 72, 153, 0.14)'];
+              }
+              return d.isActive
+                ? [`rgba(56, 189, 248, ${arcAlpha})`, `rgba(168, 85, 247, ${arcAlpha})`]
+                : [`rgba(168, 85, 247, ${arcAlpha})`, `rgba(236, 72, 153, ${arcAlpha})`];
+            })
+            .arcStroke(d => focusedId ? (d.flightId === focusedId ? Math.max(arcW * 1.9, 1.15) : 0.22) : arcW);
         }
         window._applyZoomGlobeStyle = applyZoomGlobeStyle;
         applyZoomGlobeStyle();
+        updateGlobeControlButtons();
         controls.addEventListener('change', () => {
           const pov = globeInstance?.pointOfView() || {};
           const alt = pov.altitude ?? 1.95;
@@ -1992,10 +2090,229 @@
         });
 
         updateGlobeRoutes();
+        setInterval(() => {
+          if (globeInstance && typeof globeInstance.htmlElementsData === 'function') {
+            globeInstance.htmlElementsData(getActivePlaneMarkers());
+          }
+        }, 30000);
       } catch (err) {
         console.error('Globe initialization fallback:', err);
         renderFallbackGlobe(container);
       }
+    }
+
+    function applyGlobeStyleMode(mode, notify = false) {
+      window._globeStyleMode = mode === 'night' ? 'night' : 'satellite';
+      localStorage.setItem('fbs_globe_style', window._globeStyleMode);
+      if (globeInstance) {
+        if (window._globeStyleMode === 'night') {
+          try {
+            if (typeof globeInstance.globeTileEngineUrl === 'function') globeInstance.globeTileEngineUrl(null);
+          } catch (_) {}
+          globeInstance.globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-night.jpg');
+        } else {
+          globeInstance.globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg');
+          if (typeof globeInstance.globeTileEngineUrl === 'function') {
+            globeInstance.globeTileEngineUrl((x, y, l) =>
+              `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${l}/${y}/${x}`
+            );
+            if (typeof globeInstance.globeTileEngineMaxZoom === 'function') {
+              globeInstance.globeTileEngineMaxZoom(11);
+            }
+          }
+        }
+      }
+      updateGlobeControlButtons();
+      if (notify) showToast(window._globeStyleMode === 'night' ? 'Night Globe Mode' : 'Satellite Globe Mode');
+    }
+
+    function toggleGlobeStyle() {
+      applyGlobeStyleMode(window._globeStyleMode === 'night' ? 'satellite' : 'night', true);
+    }
+
+    function toggleGlobeAutoRotate() {
+      window._globeAutoRotate = !window._globeAutoRotate;
+      if (globeInstance && typeof globeInstance.controls === 'function') {
+        const c = globeInstance.controls();
+        c.autoRotate = window._globeAutoRotate;
+        c.autoRotateSpeed = 0.45;
+      }
+      updateGlobeControlButtons();
+    }
+
+    function updateGlobeControlButtons() {
+      const styleBtn = document.getElementById('globe-style-btn');
+      if (styleBtn) {
+        const isNight = window._globeStyleMode === 'night';
+        styleBtn.textContent = isNight ? '🌙' : '🛰️';
+        styleBtn.title = isNight ? 'Night Globe (tap for Satellite)' : 'Satellite Globe (tap for Night)';
+      }
+      const spinBtn = document.getElementById('globe-spin-btn');
+      if (spinBtn) {
+        spinBtn.className = `w-10 h-10 rounded-2xl backdrop-blur-md border flex items-center justify-center text-sm shadow-lg transition ${window._globeAutoRotate ? 'bg-periwinkle/80 border-white/30 text-white' : 'bg-[#18181C]/90 border-white/10 text-white/75'}`;
+      }
+    }
+
+    function setGlobeStatusPill(text) {
+      const pill = document.getElementById('globe-status-pill');
+      const txt = document.getElementById('globe-status-text');
+      if (!pill || !txt) return;
+      if (!text) {
+        pill.classList.add('hidden');
+        txt.textContent = '';
+      } else {
+        txt.textContent = text;
+        pill.classList.remove('hidden');
+      }
+    }
+
+    function stopGlobeReplay() {
+      if (window._globeReplayTimer) {
+        clearInterval(window._globeReplayTimer);
+        window._globeReplayTimer = null;
+      }
+      renderGlobeYearBar();
+    }
+
+    function clearGlobeFocusAndReplay() {
+      stopGlobeReplay();
+      window._focusedFlightId = null;
+      setGlobeStatusPill('');
+      updateGlobeRoutes();
+    }
+
+    function toggleGlobeReplay() {
+      if (window._globeReplayTimer) {
+        clearGlobeFocusAndReplay();
+        return;
+      }
+      if (!globeInstance) return;
+      const { pool } = applyFlightsFilters(flights, selectedGlobeYear);
+      const ordered = [...pool]
+        .filter(f => AIRPORTS[f.orig] && AIRPORTS[f.dest])
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      if (!ordered.length) {
+        showToast('No flights to replay in this view');
+        return;
+      }
+      window._focusedFlightId = null;
+      if (!isSheetCollapsed) toggleSheetCollapse();
+      let idx = 0;
+      const stepMs = Math.max(65, Math.min(260, Math.round(4500 / ordered.length)));
+      const drawn = [];
+      const ptsMap = new Map();
+      globeInstance.arcsData([]);
+      globeInstance.pointsData([]);
+      renderGlobeYearBar();
+      window._globeReplayTimer = setInterval(() => {
+        if (idx >= ordered.length) {
+          clearInterval(window._globeReplayTimer);
+          window._globeReplayTimer = null;
+          setGlobeStatusPill(`Replayed ${ordered.length} flights`);
+          renderGlobeYearBar();
+          return;
+        }
+        const f = ordered[idx++];
+        const o = AIRPORTS[f.orig];
+        const d = AIRPORTS[f.dest];
+        drawn.push({
+          flightId: f.id,
+          startLat: o.lat, startLng: o.lon,
+          endLat: d.lat, endLng: d.lon,
+          isActive: f.status === 'Active'
+        });
+        ptsMap.set(f.orig, { lat: o.lat, lng: o.lon, name: f.orig });
+        ptsMap.set(f.dest, { lat: d.lat, lng: d.lon, name: f.dest });
+        globeInstance.arcsData([...drawn]);
+        globeInstance.pointsData(Array.from(ptsMap.values()));
+        setGlobeStatusPill(`▶ ${idx}/${ordered.length} · ${f.orig} → ${f.dest}`);
+      }, stepMs);
+    }
+
+    function focusFlightOnGlobe(flightId) {
+      const f = flights.find(x => x.id === flightId);
+      if (!f || !globeInstance) return;
+      const o = AIRPORTS[f.orig];
+      const d = AIRPORTS[f.dest];
+      if (!o || !d) return;
+      stopGlobeReplay();
+      window._focusedFlightId = f.id;
+      if (!isSheetCollapsed) toggleSheetCollapse();
+      const midLat = (o.lat + d.lat) / 2;
+      const midLng = (o.lon + d.lon) / 2;
+      const distMi = f.distanceMi || haversineMiles(o.lat, o.lon, d.lat, d.lon);
+      const alt = Math.min(1.85, Math.max(0.7, distMi / 2800));
+      globeInstance.pointOfView({ lat: midLat, lng: midLng, altitude: alt }, 900);
+      if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
+      setGlobeStatusPill(`✈️ ${f.orig} → ${f.dest} · ${f.date || ''}`);
+    }
+
+    function openGlobeAirportPeek(code) {
+      const ap = AIRPORTS[code];
+      if (!ap) return;
+      const norm = normalizeCountryInfo(ap.code, ap.country);
+      const touching = flights.filter(f => f.orig === code || f.dest === code);
+      const airlines = {};
+      touching.forEach(f => {
+        const al = f.airlineName || f.airline || 'Unknown';
+        airlines[al] = (airlines[al] || 0) + 1;
+      });
+      const topAl = Object.entries(airlines).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl">${norm.flag || '📍'}</span>
+              <div>
+                <h2 class="text-lg font-extrabold text-white">${escapeHtml(code)} · ${escapeHtml(ap.city || code)}</h2>
+                <p class="text-xs text-white/55">${escapeHtml(ap.name || '')}${norm.country ? ` · ${escapeHtml(norm.country)}` : ''}</p>
+              </div>
+            </div>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 text-center">
+            <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] p-3">
+              <div class="text-xl font-extrabold text-white">${touching.length}</div>
+              <div class="text-[10px] text-white/50 uppercase">Flights In &amp; Out</div>
+            </div>
+            <div class="rounded-xl bg-[#1A1A20] border border-white/[0.06] p-3">
+              <div class="text-sm font-bold text-periwinkle truncate mt-1">${topAl[0] ? escapeHtml(topAl[0][0]) : '—'}</div>
+              <div class="text-[10px] text-white/50 uppercase">Top Airline</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="closeModal(); openAirportLoungeQuick('${escapeHtml(code)}')"
+              class="py-2.5 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-200 text-xs font-bold transition">🛋️ Lounges at ${escapeHtml(code)}</button>
+            <button type="button" onclick="closeModal(); filterFlightsByAirport('${escapeHtml(code)}')"
+              class="py-2.5 rounded-xl bg-periwinkle text-white text-xs font-bold transition">🔍 Filter Flights</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function filterFlightsByAirport(code) {
+      if (isSheetCollapsed) toggleSheetCollapse();
+      switchTab('flights');
+      const sel = document.getElementById('flights-airport-select');
+      if (sel) sel.value = code;
+      renderFlightsList();
+    }
+
+    function getActivePlaneMarkers() {
+      const now = Date.now();
+      const markers = [];
+      flights.filter(f => f.status === 'Active' && AIRPORTS[f.orig] && AIRPORTS[f.dest]).forEach(f => {
+        const o = AIRPORTS[f.orig];
+        const d = AIRPORTS[f.dest];
+        const ph = typeof getActiveFlightPhase === 'function' ? getActiveFlightPhase(f) : null;
+        if (!ph || !ph.isInFlight) return;
+        const t = Math.max(0.05, Math.min(0.95, (ph.progressPct || 50) / 100));
+        const lat = o.lat + (d.lat - o.lat) * t;
+        const lng = o.lon + (d.lon - o.lon) * t;
+        const bearing = Math.atan2(d.lon - o.lon, d.lat - o.lat) * (180 / Math.PI);
+        markers.push({ lat, lng, bearing, flightNo: f.flightNo });
+      });
+      return markers;
     }
 
     function renderGlobeYearBar() {
@@ -2006,7 +2323,12 @@
         selectedGlobeYear = 'ALL';
       }
       const options = ['ALL', ...years];
-      bar.innerHTML = options.map(y => {
+      const replayBtn = `<button onclick="toggleGlobeReplay()"
+        class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 backdrop-blur-md transition ${window._globeReplayTimer
+          ? 'bg-rose-500 text-white shadow-md'
+          : 'bg-[#18181C]/90 text-sky-300 border border-sky-400/30 hover:text-white'
+        }">${window._globeReplayTimer ? '⏹ Stop' : '▶ Replay'}</button>`;
+      bar.innerHTML = replayBtn + options.map(y => {
         const active = selectedGlobeYear === y;
         const label = y === 'ALL' ? 'All' : y;
         return `<button onclick="selectGlobeYear('${y}')"
@@ -2108,6 +2430,7 @@
         const d = AIRPORTS[f.dest];
         if (!o || !d) return;
         arcs.push({
+          flightId: f.id,
           startLat: o.lat, startLng: o.lon,
           endLat: d.lat, endLng: d.lon,
           isActive: f.status === 'Active'
@@ -2120,6 +2443,9 @@
       window._globePointsList = pointsList;
       globeInstance.arcsData(arcs);
       globeInstance.pointsData(pointsList);
+      if (typeof globeInstance.htmlElementsData === 'function') {
+        globeInstance.htmlElementsData(getActivePlaneMarkers());
+      }
       if (typeof window._applyZoomGlobeStyle === 'function') {
         window._applyZoomGlobeStyle();
       }
@@ -2749,6 +3075,10 @@
                   ${isBusinessReason(leg) ? `<span title="Work / Business Trip" class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px]">💼</span>` : ''}
                 </div>
                 <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="event.stopPropagation(); focusFlightOnGlobe('${leg.id}')" title="View on Globe"
+                    class="p-1 rounded-md text-white/45 hover:text-sky-300 hover:bg-white/10 transition text-xs leading-none">🌍</button>
+                  ${leg.status === 'Active' ? `<button type="button" onclick="event.stopPropagation(); openAirportLoungeQuick('${escapeHtml(leg.orig)}')" title="Departure Airport Lounges"
+                    class="p-1 rounded-md text-white/45 hover:text-sky-300 hover:bg-white/10 transition text-xs leading-none">🛋️</button>` : ''}
                   <button type="button" onclick="event.stopPropagation(); openEditFlightForm('${leg.id}')" title="Edit Flight"
                     class="p-1 rounded-md text-white/45 hover:text-white hover:bg-white/10 transition">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -5408,6 +5738,8 @@
           </div>
 
           <div class="flex items-center gap-2 pt-1 flex-wrap">
+            <button type="button" onclick="closeModal(); focusFlightOnGlobe('${f.id}')"
+              class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">🌍 Globe</button>
             <button type="button" onclick="openEditFlightForm('${f.id}')"
               class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Edit</button>
             <button type="button" onclick="openShareFlightModal('${f.id}')"
