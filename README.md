@@ -77,7 +77,7 @@ Live app: **https://dschwarz2011.github.io/flight_by_schwarz/**
 - **Flight Wrapped & Story Sharing**: Year-in-Review modal (accessible from **Flight Stats** and **Travel Ranks & Scopes**) with flights, miles, hours, Earth laps, International vs. Domestic split, Peak Month, New Countries & Airports unlocked (clickable), Top 3 Airlines, Top 3 Longest Flights, Top 3 Domestic & International Airports, inline card preview, and one-tap **Share** for Instagram Stories (with a live globe backdrop).
 - **Passport Country View**: Clicking any country in **Passport** shows a country map watermark and scrollable list of all visited airports in that country.
 - **Airports & Lounge Lookup**: Geolocation-aware nearby airports tab with quick links to **Chase Sapphire Lounge**, **AA Admirals Club**, and **Priority Pass** (plus direct layover lounge shortcuts on multi-leg trips).
-- **User-specific Captain Avatar**: Automatically switches between Dmitriy's and Brittany's custom golden retriever icons on login, with tap-to-enlarge profile modal.
+- **Expanded Profile & Settings Gear**: Profile displays a 2×2 travel snapshot (completed flights, miles/Earth laps, hours/days aloft, airports/airlines/states) and Career & Year Highlights, while Cloud Sync, CSV/JSON Import, Full Backup Export, and Clear Data live cleanly under the Pixel-style Settings gear (`⚙️`).
 
 ---
 
