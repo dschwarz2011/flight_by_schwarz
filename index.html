@@ -2246,31 +2246,37 @@
       }
       window._focusedFlightId = null;
       window._focusedFromDetail = false;
+      if (window._globeAutoRotateResumeTimer) {
+        clearTimeout(window._globeAutoRotateResumeTimer);
+        window._globeAutoRotateResumeTimer = null;
+      }
+      if (typeof globeInstance.controls === 'function') globeInstance.controls().autoRotate = false;
       if (!sheet.classList.contains('collapsed')) setSheetMode('collapsed');
       let idx = 0;
-      const stepMs = Math.max(65, Math.min(260, Math.round(4500 / ordered.length)));
+      const stepMs = 1350;
       const drawn = [];
       const ptsMap = new Map();
       globeInstance.arcsData([]);
       globeInstance.pointsData([]);
       renderGlobeYearBar();
-      setTimeout(() => {
-        if (globeInstance) {
-          const firstOrig = AIRPORTS[ordered[0].orig];
-          if (firstOrig) globeInstance.pointOfView({ lat: firstOrig.lat, lng: firstOrig.lon, altitude: 2.0 }, 500);
-        }
-      }, 100);
-      window._globeReplayTimer = setInterval(() => {
+
+      const stepReplay = () => {
         if (idx >= ordered.length) {
           clearInterval(window._globeReplayTimer);
           window._globeReplayTimer = null;
+          window._focusedFlightId = null;
+          if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
           setGlobeStatusPill(`Replayed ${ordered.length} flights`);
           renderGlobeYearBar();
+          if (window._globeAutoRotate && globeInstance && typeof globeInstance.controls === 'function') {
+            globeInstance.controls().autoRotate = true;
+          }
           return;
         }
         const f = ordered[idx++];
         const o = AIRPORTS[f.orig];
         const d = AIRPORTS[f.dest];
+        window._focusedFlightId = f.id;
         drawn.push({
           flightId: f.id,
           startLat: o.lat, startLng: o.lon,
@@ -2281,8 +2287,20 @@
         ptsMap.set(f.dest, { lat: d.lat, lng: d.lon, name: f.dest });
         globeInstance.arcsData([...drawn]);
         globeInstance.pointsData(Array.from(ptsMap.values()));
-        setGlobeStatusPill(`▶ ${idx}/${ordered.length} · ${f.orig} → ${f.dest}`);
-      }, stepMs);
+        if (typeof window._applyZoomGlobeStyle === 'function') window._applyZoomGlobeStyle();
+        const midLat = (o.lat + d.lat) / 2;
+        const midLng = (o.lon + d.lon) / 2;
+        const distMi = f.distanceMi || haversineMiles(o.lat, o.lon, d.lat, d.lon);
+        const alt = Math.min(2.1, Math.max(0.95, distMi / 2400));
+        globeInstance.pointOfView({ lat: midLat, lng: midLng, altitude: alt }, 950);
+        setGlobeStatusPill(`▶ ${idx}/${ordered.length} · ${f.orig} → ${f.dest} (${f.date || ''})`);
+      };
+
+      setTimeout(() => {
+        if (!globeInstance) return;
+        stepReplay();
+        window._globeReplayTimer = setInterval(stepReplay, stepMs);
+      }, 150);
     }
 
     function focusFlightOnGlobe(flightId, fromDetail = false) {
